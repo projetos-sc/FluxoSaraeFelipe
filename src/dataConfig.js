@@ -1,3 +1,5 @@
+import { addMonths } from "./lib/dates";
+
 export const DEFAULT_STATE = {
   lastAutoBackup: 0,
   initialBalances: { p1: 0, p2: 0, p3: 0 },
@@ -115,12 +117,6 @@ function normalizeNamedCatalog(list, prefix, fallback) {
     out.push({ id, name, active: typeof item === "string" ? true : item.active !== false, order: Number(item?.order) || index + 1 });
   });
   return out;
-}
-
-function addMonths(month, delta) {
-  const [year, mon] = String(month).split("-").map(Number);
-  const d = new Date(year, (mon || 1) - 1 + delta, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
 function statementMonthForPurchase(purchaseDate, closingDay) {

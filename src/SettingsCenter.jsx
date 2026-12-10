@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Plus, Pencil, Trash2, Check, X, Upload, Download } from "lucide-react";
 import { doc, getDoc } from "firebase/firestore";
+import { todayStr } from "./lib/dates";
 
 const MUTED = "var(--c-muted, #6E6E63)";
 const INK = "var(--c-ink, #1E251D)";
@@ -372,7 +373,7 @@ export default function SettingsTab({
   const exportData = () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
-    a.download = "backup-" + new Date().toISOString().slice(0, 10) + ".json";
+    a.download = "backup-" + todayStr() + ".json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     showToast("Backup exportado");

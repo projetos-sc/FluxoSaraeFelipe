@@ -7,6 +7,8 @@ import {
   ArrowDownToLine, ArrowUpFromLine, LineChart as LineChartIcon, Lock, KeyRound, ShieldCheck
 } from "lucide-react";
 import SettingsTab from "./SettingsCenter";
+import { todayStr, currentMonthStr, addMonths } from "./lib/dates";
+import { fmtCurrency, fmtDate, fmtMonthLabel } from "./lib/format";
 import { DEFAULT_STATE, migrateData, getProfileCatalog, getAccountsForProfile } from "./dataConfig";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line } from "recharts";
 import { initializeApp } from 'firebase/app';
@@ -94,9 +96,6 @@ function saraProfileKey(data) {
 }
 
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
-const todayStr = () => new Date().toISOString().slice(0, 10);
-const currentMonthStr = () => new Date().toISOString().slice(0, 7);
-const fmtCurrency = (n) => (Number(n) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 function getInvestmentSummary(data, profileFilter = "all") {
   const items = (data.investments || []).filter((i) =>
@@ -149,26 +148,6 @@ function writeLocalBackup(key, value) {
   }
 }
 
-
-const fmtDate = (s) => {
-  if (!s) return "";
-  const d = new Date(s + "T00:00:00");
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
-};
-
-const fmtMonthLabel = (m) => {
-  if (!m) return "";
-  const d = new Date(m + "-01T00:00:00");
-  const label = d.toLocaleDateString("pt-BR", { month: "short", year: "2-digit" });
-  return label.charAt(0).toUpperCase() + label.slice(1);
-};
-
-const addMonths = (m, delta) => {
-  if (!m) return currentMonthStr();
-  const [y, mo] = m.split("-").map(Number);
-  const d = new Date(y, mo - 1 + delta, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-};
 
 const firebaseConfig = {
   apiKey: "AIzaSyAvdngV2HMKdAIUmK1f9IF0gm4uEXPdd44", 
