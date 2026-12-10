@@ -13,29 +13,18 @@ import { todayStr, currentMonthStr, addMonths } from "./lib/dates";
 import { fmtCurrency, fmtDate, fmtMonthLabel } from "./lib/format";
 import { DEFAULT_STATE, migrateData, getProfileCatalog, getAccountsForProfile } from "./dataConfig";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line } from "recharts";
-import { initializeApp } from 'firebase/app';
-import { getAuth, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
-import { getFirestore, doc, setDoc, onSnapshot, getDoc } from 'firebase/firestore';
+import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+import { doc, setDoc, onSnapshot, getDoc } from 'firebase/firestore';
+import { transactionStatusInfo, transactionAffectsBalance } from "./lib/transactions";
+import { getInvestmentSummary } from "./lib/investments";
+import { LOCAL_GOOD_BACKUP_KEY, LOCAL_PREVIOUS_BACKUP_KEY, clonePersistedData, hasMeaningfulUserData, readLocalBackup, writeLocalBackup } from "./lib/localBackup";
+import { auth, db, appId, LEGACY_APP_IDS } from "./lib/firebase";
+import { loadTheme, saveTheme, loadPin, savePin } from "./lib/prefs";
+import { statementMonthForInstallment, installmentsForCardMonth } from "./lib/cards";
+
 
 const FONT_LINK_ID = "fluxo-casal-fonts";
 const STORAGE_KEY = "fluxo-casal-v4";
-const THEME_KEY = "fluxo-casal-theme";
-const PIN_KEY = "fluxo-casal-pin";
-
-function transactionStatusInfo(transaction) {
-  const direction = transaction?.direction || "out";
-  const status = transaction?.status || (direction === "in" ? "received" : "paid");
-  if (direction === "in") {
-    return status === "pending"
-      ? { label: "Pendente", color: COUPLE, bg: PAPER + "22", nextStatus: "received", nextLabel: "Recebido" }
-      : { label: "Recebido", color: INCOME, bg: INCOME_BG, nextStatus: "pending", nextLabel: "Pendente" };
-  }
-  return status === "pending"
-    ? { label: "Pendente", color: COUPLE, bg: PAPER + "22", nextStatus: "paid", nextLabel: "Paga" }
-    : { label: "Paga", color: INCOME, bg: INCOME_BG, nextStatus: "pending", nextLabel: "Pendente" };
-}
-
-const transactionAffectsBalance = (transaction) => transaction?.status !== "pending";
 
 function saraProfileKey(data) {
   if (!data || !data.profiles) return "p2";
@@ -44,103 +33,6 @@ function saraProfileKey(data) {
 }
 
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
-
-function getInvestmentSummary(data, profileFilter = "all") {
-  const items = (data.investments || []).filter((i) =>
-    profileFilter === "all"
-      ? (i.profileKey === "p1" || i.profileKey === "p2")
-      : i.profileKey === profileFilter
-  );
-  const invested = items.reduce((sum, i) => sum + Number(i.investedAmount || 0), 0);
-  const market = items.reduce((sum, i) => sum + Number(i.marketValue || 0), 0);
-  const gain = market - invested;
-  const gainPct = invested > 0 ? (gain / invested) * 100 : 0;
-  return { items, invested, market, gain, gainPct, count: items.length };
-}
-
-const LOCAL_GOOD_BACKUP_KEY = "fluxo-casal-last-good-v1";
-const LOCAL_PREVIOUS_BACKUP_KEY = "fluxo-casal-previous-good-v1";
-const PERSISTENCE_DATA_KEYS = ["transactions", "cards", "cardPurchases", "investments", "goals", "netWorthHistory"];
-
-function clonePersistedData(value) {
-  try {
-    return JSON.parse(JSON.stringify(value));
-  } catch (e) {
-    return value;
-  }
-}
-
-function hasMeaningfulUserData(value) {
-  if (!value || typeof value !== "object") return false;
-  if (PERSISTENCE_DATA_KEYS.some((key) => Array.isArray(value[key]) && value[key].length > 0)) return true;
-  return Object.values(value.initialBalances || {}).some((amount) => Number(amount) !== 0);
-}
-
-function readLocalBackup(key) {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return hasMeaningfulUserData(parsed) ? parsed : null;
-  } catch (e) {
-    return null;
-  }
-}
-
-function writeLocalBackup(key, value) {
-  if (!hasMeaningfulUserData(value)) return;
-  try {
-    localStorage.setItem(key, JSON.stringify(clonePersistedData(value)));
-  } catch (e) {
-    console.warn("Não foi possível atualizar o backup local:", e);
-  }
-}
-
-
-const firebaseConfig = {
-  apiKey: "AIzaSyAvdngV2HMKdAIUmK1f9IF0gm4uEXPdd44", 
-  authDomain: "fluxo-de-caixa-59dd1.firebaseapp.com",
-  projectId: "fluxo-de-caixa-59dd1",
-  storageBucket: "fluxo-de-caixa-59dd1.appspot.com",
-  messagingSenderId: "367352854109",
-  appId: "1:367352854109:web:a6273752e5a7ea891c305e"
-};
-
-let app, auth, db;
-try {
-  app = initializeApp(firebaseConfig);
-  auth = getAuth(app);
-  db = getFirestore(app);
-} catch (error) {
-  console.error("Erro ao inicializar Firebase:", error);
-}
-
-const appId = "fluxo-casal-producao";
-const LEGACY_APP_IDS = [
-  "fluxo-casal-compartilhado-oficial",
-  "fluxo-casal-compartilhado-oficial-2026",
-]; 
-
-async function loadTheme() {
-  try { const res = localStorage.getItem(THEME_KEY); if (res) return res; } catch (e) {}
-  return typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
-
-async function loadPin() {
-  try {
-    let p = localStorage.getItem(PIN_KEY);
-    if (!p) { p = "0403"; localStorage.setItem(PIN_KEY, p); }
-    return p;
-  } catch (e) { return "0403"; }
-}
-
-async function savePin(pin) {
-  try { localStorage.setItem(PIN_KEY, pin); } catch (e) {}
-}
-
-async function saveTheme(theme) {
-  try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
-}
 
 function PinLockScreen({ onUnlock, savedPin, setSavedPin, theme, toggleTheme }) {
   const [enteredPin, setEnteredPin] = useState(""); const [error, setError] = useState(false);
@@ -1026,28 +918,6 @@ function TransactionsTab({ data, month, profileFilter, profileName, setModal, re
       )}
     </div>
   );
-}
-
-function statementMonthForInstallment(purchaseDate, offset) {
-  const d = new Date(purchaseDate + "T00:00:00");
-  let month = d.getMonth() + offset; let year = d.getFullYear();
-  year += Math.floor(month / 12); month = ((month % 12) + 12) % 12;
-  return `${year}-${String(month + 1).padStart(2, "0")}`;
-}
-
-function installmentsForCardMonth(cardPurchases, card, month) {
-  const rows = [];
-  (cardPurchases || []).filter((p) => p.cardId === card.id).forEach((p) => {
-    const total = Number(p.totalAmount) || 0; const n = Math.max(1, Number(p.installments) || 1);
-    const baseVal = Math.floor((total / n) * 100) / 100;
-    for (let i = 0; i < n; i++) {
-      if (statementMonthForInstallment(p.purchaseDate, i) === month) {
-        const per = (i === n - 1) ? Number((total - (baseVal * (n - 1))).toFixed(2)) : baseVal;
-        rows.push({ id: `${p.id}-${i}`, description: p.description, amount: per, number: i + 1, of: n, purchase: p });
-      }
-    }
-  });
-  return rows;
 }
 
 function CardsTab({ data, month, profileFilter, profileName, setModal, removeItem, paidStatements, togglePaidStatement }) {
