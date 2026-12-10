@@ -108,7 +108,12 @@ export default function App() {
 
   useEffect(() => {
     if (!auth) return;
-    const unsubscribe = onAuthStateChanged(auth, (u) => { setUser(u); setAccessDenied(false); setAuthChecked(true); });
+    const unsubscribe = onAuthStateChanged(auth, (u) => {
+      // Sessão anônima antiga (app antes do login Google) não vale: encerra e pede o Google.
+      if (u && u.isAnonymous) { signOutUser().catch(() => {}); setUser(null); }
+      else setUser(u);
+      setAccessDenied(false); setAuthChecked(true);
+    });
     return () => unsubscribe();
   }, []);
 
