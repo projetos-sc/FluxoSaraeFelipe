@@ -55,7 +55,7 @@ export function Modal({ title, onClose, children, wide }) {
       <div className={`bg-white w-full ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"} rounded-t-3xl sm:rounded-2xl max-h-[92vh] overflow-y-auto shadow-2xl animate-in slide-in-from-bottom-6 sm:slide-in-from-bottom-0 sm:zoom-in-95`} style={{ backgroundColor: PANEL_TINT, border: `1px solid ${BORDER}` }}>
         <div className="flex items-center justify-between px-6 py-4 sticky top-0 backdrop-blur-md" style={{ borderBottom: `1px solid ${BORDER}`, backgroundColor: `${PANEL_TINT}F0`, zIndex: 10 }}>
           <h3 style={{ fontFamily: "'Source Serif 4', serif", background: "var(--c-couple-grad)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text", color: "transparent" }} className="text-xl font-bold">{title}</h3>
-          <button onClick={onClose} className="w-9 h-9 rounded-full flex items-center justify-center bg-white cursor-pointer hover:scale-105 transition-transform shadow-sm" style={{ border: `1px solid ${BORDER_SOFT}`, color: INK }}><X size={18} /></button>
+          <button aria-label="Fechar" onClick={onClose} className="w-9 h-9 rounded-full flex items-center justify-center bg-white cursor-pointer hover:scale-105 transition-transform shadow-sm" style={{ border: `1px solid ${BORDER_SOFT}`, color: INK }}><X size={18} /></button>
         </div>
         <div className="p-6">{children}</div>
       </div>

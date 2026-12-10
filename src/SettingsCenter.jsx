@@ -198,6 +198,16 @@ function AccountsManager({ data, profileKey, onSave, onDelete, onToggle }) {
   );
 }
 
+function ProfileNameInput({ profile, onCommit }) {
+  const [text, setText] = useState(profile.name);
+  const commit = () => {
+    const name = text.trim();
+    if (!name || name === profile.name) { setText(profile.name); return; }
+    onCommit(name);
+  };
+  return <input className={inputCls} style={inputStyle} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />;
+}
+
 function InitialBalanceField({ profile, value, onSave }) {
   const [text, setText] = useState(String(value));
   return (
@@ -556,7 +566,7 @@ export default function SettingsTab({
               {(data.profiles || []).map((p) => (
                 <label key={p.key} className="block">
                   <span className="block mb-1.5 text-xs font-bold" style={{ color: p.key === "p1" ? "var(--c-felipe)" : p.key === "p2" ? "var(--c-sara)" : "var(--c-other)" }}>{p.name}</span>
-                  <input className={inputCls} style={inputStyle} value={p.name} onChange={(e) => setData((prev) => ({ ...prev, profiles: (prev.profiles || []).map((x) => x.key === p.key ? { ...x, name: e.target.value } : x) }))} />
+                  <ProfileNameInput profile={p} onCommit={(name) => setData((prev) => ({ ...prev, profiles: (prev.profiles || []).map((x) => x.key === p.key ? { ...x, name } : x) }))} />
                 </label>
               ))}
             </div>

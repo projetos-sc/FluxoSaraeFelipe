@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { LayoutDashboard, Receipt, CreditCard, TrendingUp, Settings, Plus, ChevronLeft, ChevronRight, ArrowUpCircle, ArrowDownCircle, Check, Wallet, Sun, Moon } from "lucide-react";
 import SettingsTab from "./SettingsCenter";
 import PinLockScreen from "./screens/PinLockScreen";
+import MonthNav from "./components/MonthNav";
 import ModalRouter from "./forms/ModalRouter";
 import Dashboard from "./screens/Dashboard";
 import TransactionsTab from "./screens/TransactionsTab";
@@ -347,13 +348,7 @@ export default function App() {
   );
 
   const monthNavVisible = ["dashboard", "transactions", "cards"].includes(tab);
-  const monthNav = (
-    <div className="flex items-center gap-1 shrink-0 bg-white/70 backdrop-blur-md rounded-full p-1 border shadow-sm" style={{ borderColor: BORDER_SOFT, backgroundColor: SURFACE }}>
-      <button onClick={() => setMonth((m) => addMonths(m, -1))} className="p-2 rounded-full hover:bg-black/5 cursor-pointer transition-colors"><ChevronLeft size={16} /></button>
-      <span className="text-xs sm:text-sm font-bold px-2.5 whitespace-nowrap" style={{ minWidth: 120, textAlign: "center", color: INK }}>{fmtMonthLabel(month)}</span>
-      <button onClick={() => setMonth((m) => addMonths(m, 1))} className="p-2 rounded-full hover:bg-black/5 cursor-pointer transition-colors"><ChevronRight size={16} /></button>
-    </div>
-  );
+  const monthNav = <MonthNav month={month} onChange={setMonth} />;
 
   const profileChips = (vertical) => (
     <div className={vertical ? "flex flex-col gap-2" : "flex items-center gap-2 overflow-x-auto pb-1 hide-scrollbar"}>

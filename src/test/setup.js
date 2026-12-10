@@ -1,9 +1,15 @@
 import { afterEach } from "vitest";
 import { cleanup } from "@testing-library/react";
 
-// Recharts (ResponsiveContainer) precisa de ResizeObserver, que o jsdom não tem.
+// O jsdom não tem ResizeObserver nem layout. O Recharts (ResponsiveContainer) precisa de um tamanho,
+// então o stub informa 800x400 assim que o elemento é observado.
 globalThis.ResizeObserver = class {
-  observe() {}
+  constructor(callback) {
+    this.callback = callback;
+  }
+  observe(target) {
+    this.callback([{ target, contentRect: { width: 800, height: 400 } }], this);
+  }
   unobserve() {}
   disconnect() {}
 };
