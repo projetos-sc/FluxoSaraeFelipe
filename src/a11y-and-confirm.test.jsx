@@ -13,8 +13,8 @@ const fns = () => ({ setModal: vi.fn(), setData: vi.fn(), showToast: vi.fn(), re
 
 describe("Ajustes: nome do perfil", () => {
   function open() {
-    const f = { setData: vi.fn(), showToast: vi.fn(), setModal: vi.fn(), setSavedPin: vi.fn() };
-    render(<SettingsTab data={sampleData()} skipNextSave={{ current: false }} savedPin="" db={null} appId="x" contextTab="dashboard" profileFilter="p1" migrateData={migrateData} {...f} />);
+    const f = { setData: vi.fn(), showToast: vi.fn(), setModal: vi.fn() };
+    render(<SettingsTab data={sampleData()} skipNextSave={{ current: false }} db={null} appId="x" contextTab="dashboard" profileFilter="p1" migrateData={migrateData} {...f} />);
     return f;
   }
   it("só grava ao sair do campo", () => {
@@ -39,8 +39,8 @@ describe("Ajustes: nome do perfil", () => {
 
 describe("Ajustes: nome do perfil acompanha mudança vinda de outro aparelho", () => {
   it("focar e sair do campo não desfaz a renomeação do parceiro", () => {
-    const f = { setData: vi.fn(), showToast: vi.fn(), setModal: vi.fn(), setSavedPin: vi.fn() };
-    const props = { skipNextSave: { current: false }, savedPin: "", db: null, appId: "x", contextTab: "dashboard", profileFilter: "p1", migrateData, ...f };
+    const f = { setData: vi.fn(), showToast: vi.fn(), setModal: vi.fn() };
+    const props = { skipNextSave: { current: false }, db: null, appId: "x", contextTab: "dashboard", profileFilter: "p1", migrateData, ...f };
     const data = sampleData();
     const { rerender } = render(<SettingsTab data={data} {...props} />);
     const renamed = { ...data, profiles: data.profiles.map((p) => (p.key === "p1" ? { ...p, name: "Fe" } : p)) };
@@ -95,7 +95,7 @@ describe("botões só com ícone têm nome acessível", () => {
 });
 
 describe("Cartões: arquivar e excluir iguais em Cartões e em Ajustes", () => {
-  const settingsProps = (data, f) => ({ data, skipNextSave: { current: false }, savedPin: "", db: null, appId: "x", contextTab: "cards", profileFilter: "p1", migrateData, showToast: f.showToast, setModal: f.setModal, setSavedPin: vi.fn(), setData: f.setData });
+  const settingsProps = (data, f) => ({ data, skipNextSave: { current: false }, db: null, appId: "x", contextTab: "cards", profileFilter: "p1", migrateData, showToast: f.showToast, setModal: f.setModal, setData: f.setData });
   const finalData = (f, base) => f.setData.mock.calls.reduce((acc, [upd]) => (typeof upd === "function" ? upd(acc) : upd), base);
 
   it("Cartões: lixeira abre o diálogo com as duas opções", () => {

@@ -5,8 +5,8 @@ import SettingsTab from "./SettingsCenter";
 import { migrateData } from "./dataConfig";
 
 function open(extra = {}) {
-  const f = { setData: vi.fn(), showToast: vi.fn(), setModal: vi.fn(), setSavedPin: vi.fn() };
-  render(<SettingsTab data={sampleData()} skipNextSave={{ current: false }} savedPin="" db={null} appId="x" contextTab="dashboard" profileFilter="p1" migrateData={migrateData} {...f} {...extra} />);
+  const f = { setData: vi.fn(), showToast: vi.fn(), setModal: vi.fn() };
+  render(<SettingsTab data={sampleData()} skipNextSave={{ current: false }} db={null} appId="x" contextTab="dashboard" profileFilter="p1" migrateData={migrateData} {...f} {...extra} />);
   return f;
 }
 
@@ -50,7 +50,7 @@ describe("Ajustes: mês de início das faturas automáticas", () => {
   });
   it("mostra o mês configurado", () => {
     const data = sampleData(); data.settings = { cardStatementStartMonth: "2027-02" };
-    render(<SettingsTab data={data} skipNextSave={{ current: false }} savedPin="" db={null} appId="x" contextTab="cards" profileFilter="p1" migrateData={migrateData} setData={vi.fn()} showToast={vi.fn()} setModal={vi.fn()} setSavedPin={vi.fn()} />);
+    render(<SettingsTab data={data} skipNextSave={{ current: false }} db={null} appId="x" contextTab="cards" profileFilter="p1" migrateData={migrateData} setData={vi.fn()} showToast={vi.fn()} setModal={vi.fn()} />);
     expect(screen.getByLabelText(NAME).value).toBe("2027-02");
   });
 });
