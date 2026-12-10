@@ -7,6 +7,8 @@ import {
   ArrowDownToLine, ArrowUpFromLine, LineChart as LineChartIcon, Lock, KeyRound, ShieldCheck
 } from "lucide-react";
 import SettingsTab from "./SettingsCenter";
+import { ALERT_BORDER, BORDER, BORDER_SOFT, CARD_BLUE, COUPLE, EXPENSE, EXPENSE_BG, INCOME, INCOME_BG, INK, MUTED, MUTED_PANEL, PANEL, PANEL_TINT, PAPER, PAPER_TINT, SURFACE, SURFACE_TINT, THEMES, inputCls, inputStyle, profileColor } from "./theme";
+import { Money, SectionTitle, Card, Btn, Field, Modal, ConfirmDialog, EmptyState, ProfileBadge, Dot } from "./components/ui";
 import { todayStr, currentMonthStr, addMonths } from "./lib/dates";
 import { fmtCurrency, fmtDate, fmtMonthLabel } from "./lib/format";
 import { DEFAULT_STATE, migrateData, getProfileCatalog, getAccountsForProfile } from "./dataConfig";
@@ -19,60 +21,6 @@ const FONT_LINK_ID = "fluxo-casal-fonts";
 const STORAGE_KEY = "fluxo-casal-v4";
 const THEME_KEY = "fluxo-casal-theme";
 const PIN_KEY = "fluxo-casal-pin";
-
-const INK = "var(--c-ink, #20281F)";
-const PAPER = "var(--c-paper, #F5F4EF)";
-const SURFACE = "var(--c-surface, #FFFFFF)";
-const COUPLE = "var(--c-couple, #6B3FCA)"; 
-const INCOME = "var(--c-income, #3F7D5C)";
-const EXPENSE = "var(--c-expense, #A6432E)";
-const CARD_BLUE = "var(--c-cardblue, #3B5A73)";
-const MUTED = "var(--c-muted, #7A7A6F)";
-const BORDER = "var(--c-border, #E4E1D6)";
-const BORDER_SOFT = "var(--c-border-soft, #D8D5C8)";
-const INCOME_BG = "var(--c-income-bg, #E8F1EB)";
-const EXPENSE_BG = "var(--c-expense-bg, #F5E7E2)";
-const PANEL = "var(--c-panel, #F0EEE5)";
-const ALERT_BG = "var(--c-alert-bg, #FBF1EC)";
-const ALERT_BORDER = "var(--c-alert-border, #E6C9C0)";
-const MUTED_PANEL = "var(--c-muted-panel, #E9E5D6)";
-const FELIPE = "var(--c-felipe, #1D5FE0)";
-const SARA = "var(--c-sara, #9B1FC7)";
-const OTHER = "var(--c-other, #C62828)";
-
-const PAPER_TINT = `color-mix(in srgb, ${COUPLE} 3%, ${PAPER})`;
-const SURFACE_TINT = `color-mix(in srgb, ${COUPLE} 2%, ${SURFACE})`;
-const PANEL_TINT = `color-mix(in srgb, ${COUPLE} 7%, ${PANEL})`;
-
-const THEMES = {
-  light: {
-    "--c-ink": "#1E251D", "--c-paper": "#F8F7F2", "--c-surface": "#FFFFFF",
-    "--c-couple": "#6B3FCA", "--c-couple-grad": "linear-gradient(135deg, #1D5FE0, #9B1FC7)",
-    "--c-income": "#2F6B4C", "--c-expense": "#9C3A27", "--c-cardblue": "#35526A",
-    "--c-muted": "#6E6E63", "--c-border": "#E2DFD2", "--c-border-soft": "#D1CEC0",
-    "--c-income-bg": "#E5EFEB", "--c-expense-bg": "#F5E4E0", "--c-panel": "#EEECE1",
-    "--c-alert-bg": "#FCEFEB", "--c-alert-border": "#E4C5BC", "--c-muted-panel": "#E5E1D0",
-    "--c-felipe": "#1D5FE0", "--c-sara": "#9B1FC7", "--c-other": "#C62828",
-  },
-  dark: {
-    "--c-ink": "#F0EDE2", "--c-paper": "#12140F", "--c-surface": "#1B1D15",
-    "--c-couple": "#A370F2", "--c-couple-grad": "linear-gradient(135deg, #4C8DFF, #D64CF0)",
-    "--c-income": "#56B680", "--c-expense": "#E0755C", "--c-cardblue": "#72A4D1",
-    "--c-muted": "#A3A293", "--c-border": "#2E3125", "--c-border-soft": "#3A3D2F",
-    "--c-income-bg": "#19281F", "--c-expense-bg": "#33221C", "--c-panel": "#20231A",
-    "--c-alert-bg": "#33241D", "--c-alert-border": "#543A2F", "--c-muted-panel": "#26291E",
-    "--c-felipe": "#4C8DFF", "--c-sara": "#D64CF0", "--c-other": "#EF5350",
-  },
-};
-
-function profileColor(data, profileKey) {
-  if (!data || !data.profiles) return COUPLE;
-  const idx = data.profiles.findIndex((p) => p.key === profileKey);
-  if (idx === 0) return FELIPE;
-  if (idx === 1) return SARA;
-  if (profileKey === "p3") return OTHER;
-  return COUPLE;
-}
 
 function transactionStatusInfo(transaction) {
   const direction = transaction?.direction || "out";
@@ -193,88 +141,6 @@ async function savePin(pin) {
 async function saveTheme(theme) {
   try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
 }
-
-function Money({ value, tone }) {
-  const color = tone === "income" ? INCOME : tone === "expense" ? EXPENSE : INK;
-  return <span style={{ fontFamily: "'Source Serif 4', serif", color, fontVariantNumeric: "tabular-nums" }}>{fmtCurrency(value)}</span>;
-}
-
-function SectionTitle({ children, subtitle }) {
-  return (
-    <div className="mb-4">
-      <h2 style={{ fontFamily: "'Source Serif 4', serif", background: "var(--c-couple-grad)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text", color: "transparent", display: "inline-block" }} className="text-xl font-semibold tracking-tight">{children}</h2>
-      {subtitle && <p className="text-sm mt-0.5" style={{ color: MUTED }}>{subtitle}</p>}
-    </div>
-  );
-}
-
-function Card({ children, className = "", style = {} }) {
-  return <div className={`border rounded-2xl shadow-sm backdrop-blur-sm transition-all duration-200 hover:shadow-md ${className}`} style={{ borderColor: BORDER, backgroundColor: SURFACE_TINT, ...style }}>{children}</div>;
-}
-
-function Btn({ children, onClick, variant = "primary", type = "button", className = "", disabled }) {
-  const base = "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 disabled:opacity-40 shadow-sm active:scale-95 cursor-pointer";
-  const styles = {
-    primary: { backgroundColor: INK, color: PAPER },
-    couple: { background: "var(--c-couple-grad)", color: "#fff", border: "none", boxShadow: "0 4px 14px rgba(107, 63, 202, 0.3)" },
-    ghost: { backgroundColor: "transparent", color: INK, border: `1px solid ${BORDER_SOFT}`, shadow: "none" },
-    danger: { backgroundColor: "transparent", color: EXPENSE, border: `1px solid ${ALERT_BORDER}`, shadow: "none" },
-  };
-  return <button type={type} onClick={onClick} disabled={disabled} className={`${base} ${className}`} style={styles[variant]}>{children}</button>;
-}
-
-function Field({ label, children }) {
-  return (
-    <label className="block text-sm mb-4">
-      <span className="block mb-1.5 font-semibold text-xs uppercase tracking-wider" style={{ color: MUTED }}>{label}</span>
-      {children}
-    </label>
-  );
-}
-
-const inputCls = "w-full border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 transition-all duration-200 shadow-sm";
-const inputStyle = { borderColor: BORDER_SOFT, backgroundColor: SURFACE, color: INK, colorScheme: "light", "--tw-ring-color": `${COUPLE}55` };
-
-function Modal({ title, onClose, children, wide }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
-      <div className={`bg-white w-full ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"} rounded-t-3xl sm:rounded-2xl max-h-[92vh] overflow-y-auto shadow-2xl animate-in slide-in-from-bottom-6 sm:slide-in-from-bottom-0 sm:zoom-in-95`} style={{ backgroundColor: PANEL_TINT, border: `1px solid ${BORDER}` }}>
-        <div className="flex items-center justify-between px-6 py-4 sticky top-0 backdrop-blur-md" style={{ borderBottom: `1px solid ${BORDER}`, backgroundColor: `${PANEL_TINT}F0`, zIndex: 10 }}>
-          <h3 style={{ fontFamily: "'Source Serif 4', serif", background: "var(--c-couple-grad)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text", color: "transparent" }} className="text-xl font-bold">{title}</h3>
-          <button onClick={onClose} className="w-9 h-9 rounded-full flex items-center justify-center bg-white cursor-pointer hover:scale-105 transition-transform shadow-sm" style={{ border: `1px solid ${BORDER_SOFT}`, color: INK }}><X size={18} /></button>
-        </div>
-        <div className="p-6">{children}</div>
-      </div>
-    </div>
-  );
-}
-
-function ConfirmDialog({ title, message, onConfirm, onClose }) {
-  return (
-    <Modal title={title} onClose={onClose}>
-      <p className="text-sm mb-6 leading-relaxed" style={{ color: INK }}>{message}</p>
-      <div className="flex gap-3"><Btn variant="ghost" className="flex-1 justify-center py-3" onClick={onClose}>Cancelar</Btn><Btn variant="danger" className="flex-1 justify-center py-3" onClick={onConfirm}>Excluir</Btn></div>
-    </Modal>
-  );
-}
-
-function EmptyState({ icon: Icon, title, hint }) {
-  return (
-    <div className="flex flex-col items-center justify-center text-center py-12 px-6">
-      <div className="w-16 h-16 rounded-full flex items-center justify-center mb-4 shadow-sm" style={{ backgroundColor: PANEL_TINT }}><Icon size={28} style={{ color: COUPLE }} /></div>
-      <p className="font-semibold text-base" style={{ color: INK }}>{title}</p>
-      {hint && <p className="text-sm mt-1.5 max-w-xs mx-auto leading-relaxed" style={{ color: MUTED }}>{hint}</p>}
-    </div>
-  );
-}
-
-function ProfileBadge({ name, size = "sm", color }) {
-  const initials = (name || "?").slice(0, 1).toUpperCase();
-  const dim = size === "sm" ? 26 : 36;
-  return <span className="inline-flex items-center justify-center rounded-full font-bold shrink-0 shadow-sm" style={{ width: dim, height: dim, backgroundColor: color || MUTED_PANEL, color: "#fff", fontSize: dim * 0.42, border: `2px solid ${SURFACE}` }} title={name}>{initials}</span>;
-}
-
-function Dot({ color }) { return <span className="inline-block w-2 h-2 rounded-full mr-1.5 align-middle shadow-sm" style={{ backgroundColor: color }} />; }
 
 function PinLockScreen({ onUnlock, savedPin, setSavedPin, theme, toggleTheme }) {
   const [enteredPin, setEnteredPin] = useState(""); const [error, setError] = useState(false);
