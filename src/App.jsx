@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { LayoutDashboard, Receipt, CreditCard, TrendingUp, Settings, Plus, ChevronLeft, ChevronRight, ArrowUpCircle, ArrowDownCircle, Check, Wallet, Sun, Moon } from "lucide-react";
 import SettingsTab from "./SettingsCenter";
-import PinLockScreen from "./screens/PinLockScreen";
 import MonthNav from "./components/MonthNav";
 import ModalRouter from "./forms/ModalRouter";
 import Dashboard from "./screens/Dashboard";
@@ -18,7 +17,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { doc, setDoc, onSnapshot, getDoc } from 'firebase/firestore';
 import { LOCAL_GOOD_BACKUP_KEY, LOCAL_PREVIOUS_BACKUP_KEY, clonePersistedData, hasMeaningfulUserData, readLocalBackup, writeLocalBackup } from "./lib/localBackup";
 import { auth, db, appId, LEGACY_APP_IDS } from "./lib/firebase";
-import { loadTheme, saveTheme, loadPin } from "./lib/prefs";
+import { loadTheme, saveTheme } from "./lib/prefs";
 import { signOutUser } from "./lib/auth";
 import LoginScreen from "./screens/LoginScreen";
 
@@ -60,8 +59,6 @@ function GlobalFAB({ setModal, isDesktop, isOtherProfile = false }) {
 export default function App() {
   const [data, setData] = useState(null);
   const [ready, setReady] = useState(false);
-  const [savedPin, setSavedPin] = useState("0403");
-  const [isUnlocked, setIsUnlocked] = useState(false);
   const [tab, setTab] = useState("dashboard");
   const [moreOpen, setMoreOpen] = useState(false);
   const [settingsContext, setSettingsContext] = useState("dashboard");
@@ -82,7 +79,6 @@ export default function App() {
   const lastPersistedDataRef = useRef(null);
 
 
-  useEffect(() => { loadPin().then((p) => { setSavedPin(p || "0403"); }); }, []);
   useEffect(() => { loadTheme().then((t) => { setTheme(t); }); }, []);
 
   useEffect(() => {
@@ -319,9 +315,6 @@ export default function App() {
     );
   }
 
-  if (!isUnlocked) {
-    return <PinLockScreen onUnlock={() => setIsUnlocked(true)} savedPin={savedPin} setSavedPin={setSavedPin} theme={theme} toggleTheme={toggleTheme} />;
-  }
 
   const profileName = (key) => (data.profiles || []).find((p) => p.key === key)?.name || key;
   const isOtherProfile = profileFilter === "p3";
@@ -364,7 +357,7 @@ export default function App() {
 
       {tab === "cards" && <CardsTab data={viewData} month={month} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} paidStatements={data.paidStatements || {}} togglePaidStatement={togglePaidStatement} showToast={showToast} setData={setData} />}
       {tab === "investments" && <InvestmentsTab data={viewData} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} updateItem={updateItem} showToast={showToast} setData={setData} />}
-      {tab === "settings" && <SettingsTab data={data} setData={setData} showToast={showToast} skipNextSave={skipNextSave} setModal={setModal} savedPin={savedPin} setSavedPin={setSavedPin} db={db} appId={appId} contextTab={settingsContext} profileFilter={profileFilter} migrateData={migrateData} />}
+      {tab === "settings" && <SettingsTab data={data} setData={setData} showToast={showToast} skipNextSave={skipNextSave} setModal={setModal} db={db} appId={appId} contextTab={settingsContext} profileFilter={profileFilter} migrateData={migrateData} />}
     </div>
   );
 

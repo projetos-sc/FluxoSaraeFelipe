@@ -227,8 +227,6 @@ export default function SettingsTab({
   showToast,
   skipNextSave,
   setModal,
-  savedPin,
-  setSavedPin,
   db,
   appId,
   contextTab = "dashboard",
@@ -573,15 +571,6 @@ export default function SettingsTab({
         <h3 className="text-xl font-bold mb-5">Configurações Gerais</h3>
 
         <div className="space-y-6">
-          <SettingCard className="p-6">
-            <p className="text-base font-bold mb-1">PIN de Segurança</p>
-            <p className="text-xs mb-4" style={{ color: MUTED }}>PIN atual permanece armazenado localmente neste dispositivo.</p>
-            <div className="flex flex-wrap gap-2">
-              <SettingBtn onClick={() => { localStorage.setItem("fluxo-casal-pin", "0403"); setSavedPin("0403"); showToast("PIN redefinido para 0403"); }}>Redefinir PIN (0403)</SettingBtn>
-              <SettingBtn variant="danger" onClick={() => { localStorage.removeItem("fluxo-casal-pin"); setSavedPin(""); showToast("PIN removido"); }}>Remover PIN</SettingBtn>
-            </div>
-          </SettingCard>
-
           <SettingCard className="p-6">
             <p className="text-base font-bold mb-4">Perfis</p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
