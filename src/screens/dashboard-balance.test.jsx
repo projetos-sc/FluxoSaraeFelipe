@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { sampleData } from "../test/fixtures";
 import Dashboard from "./Dashboard";
+import { withCardStatements } from "../lib/cards";
 
 function open(profileFilter) {
   const data = sampleData();
@@ -60,5 +61,18 @@ describe("Dashboard: somas em centavos e painel por conta", () => {
     render1(base());
     expect(screen.getByText("Movimento do mês por conta")).toBeTruthy();
     expect(screen.queryByText("Bancos e Contas")).toBeNull();
+  });
+});
+
+describe("Dashboard: faturas geradas não abrem o formulário de edição", () => {
+  it("clicar numa fatura em Últimos Lançamentos não abre o modal; um lançamento comum abre", () => {
+    const raw = sampleData();
+    const data = withCardStatements(raw);
+    const setModal = vi.fn();
+    render(<Dashboard data={data} month="2026-12" profileFilter="all" profileName={(k) => data.profiles.find((p) => p.key === k)?.name || k} setTab={vi.fn()} setModal={setModal} setData={vi.fn()} showToast={vi.fn()} />);
+    fireEvent.click(screen.getByText(/Cartão de Crédito/));
+    expect(setModal).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Salário"));
+    expect(setModal).toHaveBeenCalledWith({ type: "transaction", item: expect.objectContaining({ id: "t1" }) });
   });
 });

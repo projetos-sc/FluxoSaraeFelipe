@@ -146,3 +146,12 @@ describe("InvestmentsTab: histórico de patrimônio por perfil", () => {
     expect(again.container.querySelector(".recharts-responsive-container")).not.toBeNull();
   });
 });
+
+describe("CardsTab: data completa do vencimento", () => {
+  const show = (closingDay, dueDay) => {
+    const data = sampleData(); data.cards[0].closingDay = closingDay; data.cards[0].dueDay = dueDay;
+    render(<CardsTab data={data} month={month} profileFilter="all" profileName={nameOf(data)} paidStatements={{}} {...fns()} />);
+  };
+  it("vencimento no mesmo mês mostra a data completa", () => { show(5, 10); expect(screen.getByText("Vence em 10/12/2026")).toBeTruthy(); });
+  it("vencimento no mês seguinte mostra o mês e o ano certos", () => { show(25, 3); expect(screen.getByText("Vence em 03/01/2027")).toBeTruthy(); });
+});

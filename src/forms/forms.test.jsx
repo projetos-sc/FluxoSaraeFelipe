@@ -174,3 +174,27 @@ describe("Valores inválidos são recusados", () => {
     });
   });
 });
+
+describe("Editar cartão preserva o arquivamento", () => {
+  const edit = (active) => {
+    const data = sampleData(); data.cards[0].active = active;
+    const fns = { onClose: vi.fn(), setData: vi.fn(), addItem: vi.fn(), updateItem: vi.fn(), removeItem: vi.fn(), showToast: vi.fn() };
+    render(<ModalRouter modal={{ type: "card", item: data.cards[0] }} data={data} month="2026-12" profileFilter="all" {...fns} />);
+    fireEvent.click(screen.getByText("Salvar Cartão"));
+    return fns;
+  };
+  it("cartão arquivado continua arquivado depois de editar", () => {
+    expect(edit(false).updateItem).toHaveBeenCalledWith("cards", "c1", expect.objectContaining({ active: false }));
+  });
+  it("cartão ativo continua ativo", () => {
+    expect(edit(true).updateItem).toHaveBeenCalledWith("cards", "c1", expect.objectContaining({ active: true }));
+  });
+  it("cartão novo nasce ativo", () => {
+    const data = sampleData();
+    const fns = { onClose: vi.fn(), setData: vi.fn(), addItem: vi.fn(), updateItem: vi.fn(), removeItem: vi.fn(), showToast: vi.fn() };
+    render(<ModalRouter modal={{ type: "card" }} data={data} month="2026-12" profileFilter="p1" {...fns} />);
+    fireEvent.change(screen.getByLabelText("Nome do Cartão"), { target: { value: "Novo" } });
+    fireEvent.click(screen.getByText("Salvar Cartão"));
+    expect(fns.addItem).toHaveBeenCalledWith("cards", expect.objectContaining({ active: true }));
+  });
+});
