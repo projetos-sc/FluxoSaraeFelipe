@@ -4,6 +4,7 @@ import { BORDER, COUPLE, EXPENSE, EXPENSE_BG, INCOME, INCOME_BG, MUTED, PANEL_TI
 import { Money, SectionTitle, Card, ConfirmDialog, EmptyState, Dot } from "../components/ui";
 import { todayStr } from "../lib/dates";
 import { fmtDate } from "../lib/format";
+import { sumMoney } from "../lib/money";
 import { transactionStatusInfo } from "../lib/transactions";
 
 export default function TransactionsTab({ data, month, profileFilter, profileName, setModal, removeItem, addItem, updateItem, showToast, togglePaidStatement }) {
@@ -34,28 +35,28 @@ export default function TransactionsTab({ data, month, profileFilter, profileNam
   const summary = {
     pending: {
       label: "Pendentes",
-      amount: pendingItems.reduce((s, t) => s + Number(t.amount || 0), 0),
+      amount: sumMoney(pendingItems.map((t) => t.amount)),
       count: pendingItems.length,
       color: COUPLE,
       bg: PANEL_TINT,
     },
     late: {
       label: "Atrasadas",
-      amount: lateItems.reduce((s, t) => s + Number(t.amount || 0), 0),
+      amount: sumMoney(lateItems.map((t) => t.amount)),
       count: lateItems.length,
       color: EXPENSE,
       bg: EXPENSE_BG,
     },
     paid: {
       label: "Pagas",
-      amount: paidItems.reduce((s, t) => s + Number(t.amount || 0), 0),
+      amount: sumMoney(paidItems.map((t) => t.amount)),
       count: paidItems.length,
       color: INCOME,
       bg: INCOME_BG,
     },
     received: {
       label: "Recebidos",
-      amount: receivedItems.reduce((s, t) => s + Number(t.amount || 0), 0),
+      amount: sumMoney(receivedItems.map((t) => t.amount)),
       count: receivedItems.length,
       color: INCOME,
       bg: INCOME_BG,

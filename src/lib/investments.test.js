@@ -62,3 +62,10 @@ describe("netWorthSeries", () => {
     expect(netWorthSeries(undefined, "all")).toEqual([]);
   });
 });
+
+describe("getInvestmentSummary soma em centavos", () => {
+  it("0,1 + 0,2 dá exatamente 0,3", () => {
+    const s = getInvestmentSummary({ investments: [{ profileKey: "p1", investedAmount: 0.1, marketValue: 0.1 }, { profileKey: "p1", investedAmount: 0.2, marketValue: 0.2 }] }, "p1");
+    expect([s.invested, s.market, s.gain]).toEqual([0.3, 0.3, 0]);
+  });
+});

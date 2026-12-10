@@ -38,3 +38,27 @@ describe("Saldo inicial no Dashboard", () => {
     expect(f.showToast).toHaveBeenCalledWith("Selecione um perfil específico para alterar a base inicial.");
   });
 });
+
+describe("Dashboard: somas em centavos e painel por conta", () => {
+  const tx = (id, direction, amount, bank, status) => ({ id, profileKey: "p1", date: "2026-12-05", description: id, category: "Outros", direction, amount, status, bank });
+  const render1 = (transactions) => {
+    const data = sampleData(); data.transactions = transactions;
+    return render(<Dashboard data={data} month="2026-12" profileFilter="p1" profileName={(k) => data.profiles.find((p) => p.key === k)?.name || k} setTab={vi.fn()} setModal={vi.fn()} setData={vi.fn()} showToast={vi.fn()} />);
+  };
+  const base = () => [tx("a", "in", 5, "Itaú", "received")];
+
+  it("conta que zera de verdade (0,3 − 0,1 − 0,2) não aparece no painel", () => {
+    render1([...base(), tx("b", "in", 0.3, "Nubank", "received"), tx("c", "out", 0.1, "Nubank", "paid"), tx("d", "out", 0.2, "Nubank", "paid")]);
+    expect(screen.queryByText("Nubank")).toBeNull();
+    expect(screen.getByText("Itaú")).toBeTruthy();
+  });
+  it("saldo que zera não mostra sinal negativo", () => {
+    const { container } = render1([tx("b", "in", 0.3, "Nubank", "received"), tx("c", "out", 0.1, "Nubank", "paid"), tx("d", "out", 0.2, "Nubank", "paid")]);
+    expect(container.textContent).not.toMatch(/-\s?R\$\s?0,00/);
+  });
+  it("o painel se chama Movimento do mês por conta", () => {
+    render1(base());
+    expect(screen.getByText("Movimento do mês por conta")).toBeTruthy();
+    expect(screen.queryByText("Bancos e Contas")).toBeNull();
+  });
+});
