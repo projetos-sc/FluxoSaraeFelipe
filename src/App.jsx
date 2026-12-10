@@ -14,11 +14,13 @@ import { currentMonthStr, addMonths } from "./lib/dates";
 import { fmtMonthLabel } from "./lib/format";
 import { withCardStatements, toggleStatementPaid } from "./lib/cards";
 import { DEFAULT_STATE, migrateData } from "./dataConfig";
-import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged } from 'firebase/auth';
 import { doc, setDoc, onSnapshot, getDoc } from 'firebase/firestore';
 import { LOCAL_GOOD_BACKUP_KEY, LOCAL_PREVIOUS_BACKUP_KEY, clonePersistedData, hasMeaningfulUserData, readLocalBackup, writeLocalBackup } from "./lib/localBackup";
 import { auth, db, appId, LEGACY_APP_IDS } from "./lib/firebase";
 import { loadTheme, saveTheme, loadPin } from "./lib/prefs";
+import { signOutUser } from "./lib/auth";
+import LoginScreen from "./screens/LoginScreen";
 
 
 const FONT_LINK_ID = "fluxo-casal-fonts";
@@ -69,6 +71,8 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const [syncStatus, setSyncStatus] = useState("connecting");
   const [user, setUser] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [accessDenied, setAccessDenied] = useState(false);
   const [theme, setTheme] = useState("light");
   const [isDesktop, setIsDesktop] = useState(false);
   const containerRef = useRef(null);
@@ -104,8 +108,7 @@ export default function App() {
 
   useEffect(() => {
     if (!auth) return;
-    signInAnonymously(auth).catch(() => {});
-    const unsubscribe = onAuthStateChanged(auth, setUser);
+    const unsubscribe = onAuthStateChanged(auth, (u) => { setUser(u); setAccessDenied(false); setAuthChecked(true); });
     return () => unsubscribe();
   }, []);
 
@@ -221,6 +224,7 @@ export default function App() {
       });
     }, (err) => {
       console.error("Sync error", err);
+      if (err?.code === "permission-denied") setAccessDenied(true);
       setSyncStatus("error");
       setReady(true);
     });
@@ -291,6 +295,13 @@ export default function App() {
   // Faturas de cartão são derivadas a cada mudança; as telas leem viewData, Ajustes e formulários leem data.
   const viewData = useMemo(() => (data && data.profiles ? withCardStatements(data) : data), [data]);
   const togglePaidStatement = useCallback((cardId, m) => setData((prev) => toggleStatementPaid(prev, cardId, m)), []);
+
+  if (!authChecked) {
+    return <div className="min-h-[520px] h-screen" style={{ backgroundColor: PAPER }} />;
+  }
+  if (!user || accessDenied) {
+    return <LoginScreen deniedEmail={accessDenied ? user?.email : null} onSignOut={signOutUser} />;
+  }
 
   if (!ready || !data || !data.profiles) {
     return (
