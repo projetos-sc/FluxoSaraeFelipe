@@ -29,3 +29,28 @@ describe("Ajustes: saldo inicial", () => {
     expect(f.setData).not.toHaveBeenCalled();
   });
 });
+
+describe("Ajustes: mês de início das faturas automáticas", () => {
+  const NAME = "Mês de início das faturas automáticas";
+  it("abre com o padrão 2026-11 e explica o efeito", () => {
+    open({ contextTab: "cards" });
+    expect(screen.getByLabelText(NAME).value).toBe("2026-11");
+    expect(screen.getByText(/Antes deste mês, lance as faturas manualmente/)).toBeTruthy();
+  });
+  it("mudar o mês grava em settings sem perder outras configurações", () => {
+    const f = open({ contextTab: "cards" });
+    fireEvent.change(screen.getByLabelText(NAME), { target: { value: "2026-09" } });
+    const out = f.setData.mock.calls[0][0]({ settings: { outra: 1, cardStatementStartMonth: "2026-11" } });
+    expect(out.settings).toEqual({ outra: 1, cardStatementStartMonth: "2026-09" });
+  });
+  it("valor vazio não grava", () => {
+    const f = open({ contextTab: "cards" });
+    fireEvent.change(screen.getByLabelText(NAME), { target: { value: "" } });
+    expect(f.setData).not.toHaveBeenCalled();
+  });
+  it("mostra o mês configurado", () => {
+    const data = sampleData(); data.settings = { cardStatementStartMonth: "2027-02" };
+    render(<SettingsTab data={data} skipNextSave={{ current: false }} savedPin="" db={null} appId="x" contextTab="cards" profileFilter="p1" migrateData={migrateData} setData={vi.fn()} showToast={vi.fn()} setModal={vi.fn()} setSavedPin={vi.fn()} />);
+    expect(screen.getByLabelText(NAME).value).toBe("2027-02");
+  });
+});

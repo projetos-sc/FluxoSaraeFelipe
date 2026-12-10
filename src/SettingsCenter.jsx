@@ -4,6 +4,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { todayStr } from "./lib/dates";
 import { parseDecimal } from "./lib/format";
 import CardRemoveDialog from "./components/CardRemoveDialog";
+import { cardStatementStartMonth } from "./lib/cards";
 
 const MUTED = "var(--c-muted, #6E6E63)";
 const INK = "var(--c-ink, #1E251D)";
@@ -518,6 +519,23 @@ export default function SettingsTab({
             })}
             {!cardsForScope.length && <p className="text-sm" style={{ color: MUTED }}>Nenhum cartão cadastrado.</p>}
           </div>
+        </SettingCard>
+        <SettingCard className="p-6">
+          <p className="text-base font-bold">Faturas automáticas</p>
+          <p className="text-xs mt-1 mb-4" style={{ color: MUTED }}>As faturas dos cartões viram lançamentos a partir do mês escolhido. Antes deste mês, lance as faturas manualmente.</p>
+          <input
+            type="month"
+            aria-label="Mês de início das faturas automáticas"
+            defaultValue={cardStatementStartMonth(data)}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (!/^\d{4}-\d{2}$/.test(value)) return;
+              setData((prev) => ({ ...prev, settings: { ...(prev.settings || {}), cardStatementStartMonth: value } }));
+              showToast("Mês de início das faturas atualizado");
+            }}
+            className="rounded-xl border px-3 py-2 text-sm font-semibold"
+            style={{ borderColor: BORDER }}
+          />
         </SettingCard>
         {catalogPanel("cardBrands", "global", "Bandeiras", "Visa, Mastercard, Elo e outras.", false)}
         {catalogPanel("financialInstitutions", "global", "Instituições emissoras", "Catálogo compartilhado de bancos e instituições.", false)}
