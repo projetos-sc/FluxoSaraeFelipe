@@ -148,10 +148,11 @@ describe("InvestmentsTab: histórico de patrimônio por perfil", () => {
 });
 
 describe("CardsTab: data completa do vencimento", () => {
-  const show = (closingDay, dueDay) => {
+  const show = (closingDay, dueDay, m = month) => {
     const data = sampleData(); data.cards[0].closingDay = closingDay; data.cards[0].dueDay = dueDay;
-    render(<CardsTab data={data} month={month} profileFilter="all" profileName={nameOf(data)} paidStatements={{}} {...fns()} />);
+    render(<CardsTab data={data} month={m} profileFilter="all" profileName={nameOf(data)} paidStatements={{}} {...fns()} />);
   };
   it("vencimento no mesmo mês mostra a data completa", () => { show(5, 10); expect(screen.getByText("Vence em 10/12/2026")).toBeTruthy(); });
-  it("vencimento no mês seguinte mostra o mês e o ano certos", () => { show(25, 3); expect(screen.getByText("Vence em 03/01/2027")).toBeTruthy(); });
+  it("antes de janeiro/2027 o vencimento continua no mesmo mês", () => { show(25, 3); expect(screen.getByText("Vence em 03/12/2026")).toBeTruthy(); });
+  it("a partir de janeiro/2027 o vencimento vai para o mês seguinte", () => { show(25, 3, "2027-01"); expect(screen.getByText("Vence em 03/02/2027")).toBeTruthy(); });
 });

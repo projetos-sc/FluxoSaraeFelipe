@@ -2,6 +2,8 @@ import { addMonths, todayStr } from "./dates";
 import { toCents, fromCents, splitInstallments } from "./money";
 
 const START_MONTH_DEFAULT = "2026-11";
+// A regra "vence no mês seguinte" só vale para faturas deste mês em diante; antes disso o vencimento fica no mesmo mês.
+export const DUE_SHIFT_START_MONTH = "2027-01";
 
 function daysInMonth(month) {
   const [year, mon] = String(month).split("-").map(Number);
@@ -23,10 +25,11 @@ export function statementMonthForPurchase(purchaseDate, closingDay) {
   return parsed.day > Math.max(1, Number(closingDay) || 1) ? addMonths(parsed.month, 1) : parsed.month;
 }
 
-// Vencimento da fatura do mês `month`: se vence no dia do fechamento ou antes, é no mês seguinte.
-export function statementDueDate(month, closingDay, dueDay) {
+// Vencimento da fatura do mês `month`: a partir de `shiftFrom`, se vence no dia do fechamento ou antes, é no mês seguinte.
+export function statementDueDate(month, closingDay, dueDay, shiftFrom = DUE_SHIFT_START_MONTH) {
   const due = Math.max(1, Number(dueDay) || 10);
-  const dueMonth = due <= Math.max(1, Number(closingDay) || 1) ? addMonths(month, 1) : month;
+  const shifts = String(month) >= shiftFrom && due <= Math.max(1, Number(closingDay) || 1);
+  const dueMonth = shifts ? addMonths(month, 1) : month;
   return `${dueMonth}-${String(Math.min(due, daysInMonth(dueMonth))).padStart(2, "0")}`;
 }
 

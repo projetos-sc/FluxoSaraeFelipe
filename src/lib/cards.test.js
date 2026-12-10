@@ -16,13 +16,17 @@ describe("statementMonthForPurchase", () => {
 
 describe("statementDueDate", () => {
   it("vencimento depois do fechamento fica no mesmo mês", () => expect(statementDueDate("2026-11", 10, 15)).toBe("2026-11-15"));
-  it("vencimento antes do fechamento vai para o mês seguinte", () => expect(statementDueDate("2026-11", 25, 5)).toBe("2026-12-05"));
-  it("virada de ano no vencimento", () => expect(statementDueDate("2026-12", 25, 5)).toBe("2027-01-05"));
+  it("vencimento antes do fechamento vai para o mês seguinte", () => expect(statementDueDate("2027-01", 25, 5)).toBe("2027-02-05"));
+  it("virada de ano no vencimento", () => expect(statementDueDate("2027-12", 25, 5)).toBe("2028-01-05"));
   it("vencimento 31 vira o último dia do mês", () => {
     expect(statementDueDate("2027-01", 5, 31)).toBe("2027-01-31");
     expect(statementDueDate("2027-02", 5, 31)).toBe("2027-02-28");
   });
-  it("fechamento igual ao vencimento vence no mês seguinte", () => expect(statementDueDate("2026-11", 10, 10)).toBe("2026-12-10"));
+  it("antes de janeiro/2027 o vencimento fica no mesmo mês, mesmo com vencimento antes do fechamento", () => {
+    expect(statementDueDate("2026-12", 25, 5)).toBe("2026-12-05");
+    expect(statementDueDate("2026-11", 10, 10)).toBe("2026-11-10");
+  });
+  it("fechamento igual ao vencimento vence no mês seguinte", () => expect(statementDueDate("2027-01", 10, 10)).toBe("2027-02-10"));
   it("vencimento ausente vale 10", () => expect(statementDueDate("2026-11", 1, undefined)).toBe("2026-11-10"));
 });
 
