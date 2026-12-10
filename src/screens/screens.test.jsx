@@ -104,3 +104,24 @@ describe("fatura derivada: Lançamentos e Cartões", () => {
     expect(screen.queryByTitle("Marcar como paga")).toBeNull();
   });
 });
+
+describe("CardsTab: exclusão e ciclo do cartão", () => {
+  const renderCards = (data, f) => render(<CardsTab data={data} month={month} profileFilter="all" profileName={nameOf(data)} paidStatements={{}} {...f} />);
+  it("excluir compra confirma, remove e avisa", () => {
+    const f = fns();
+    renderCards(sampleData(), f);
+    fireEvent.click(screen.getByRole("button", { name: "Excluir compra Geladeira" }));
+    fireEvent.click(screen.getByText("Excluir"));
+    expect(f.removeItem).toHaveBeenCalledWith("cardPurchases", "cp1");
+    expect(f.showToast).toHaveBeenCalledWith("Excluída");
+  });
+  it("mostra o ciclo do cartão", () => {
+    renderCards(sampleData(), fns());
+    expect(screen.getByText(/Fecha dia 5 · vence dia 10/)).toBeTruthy();
+  });
+  it("avisa quando o fechamento é o padrão (dia 1)", () => {
+    const data = sampleData(); data.cards[0].closingDay = 1;
+    renderCards(data, fns());
+    expect(screen.getByText(/Fecha dia 1 — confira o dia de fechamento/)).toBeTruthy();
+  });
+});

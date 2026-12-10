@@ -5,7 +5,12 @@ import { Money, SectionTitle, Card, Btn, ConfirmDialog, EmptyState, Dot } from "
 import { fmtCurrency, fmtMonthLabel } from "../lib/format";
 import { installmentsForCardMonth } from "../lib/cards";
 
-export default function CardsTab({ data, month, profileFilter, profileName, setModal, removeItem, paidStatements, togglePaidStatement }) {
+const cycleLabel = (c) => {
+  const closing = Number(c.closingDay) || 1;
+  return `Fecha dia ${closing}${closing === 1 ? " — confira o dia de fechamento" : ""} · vence dia ${c.dueDay}`;
+};
+
+export default function CardsTab({ data, month, profileFilter, profileName, setModal, removeItem, paidStatements, togglePaidStatement, showToast }) {
   const [confirmDeleteCardId, setConfirmDeleteCardId] = useState(null); const [confirmDeletePurchaseId, setConfirmDeletePurchaseId] = useState(null);
   const cards = (data.cards || []).filter((c) => profileFilter === "all" ? (c.profileKey === "p1" || c.profileKey === "p2") : c.profileKey === profileFilter);
   return (
@@ -32,7 +37,7 @@ export default function CardsTab({ data, month, profileFilter, profileName, setM
                       <button aria-label={`Excluir cartão ${c.name}`} onClick={() => setConfirmDeleteCardId(c.id)} className="p-2 hover:bg-black/5 rounded-lg" style={{ color: EXPENSE }}><Trash2 size={15} /></button>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between py-3.5 border-t border-b mb-4" style={{ borderColor: BORDER }}><div><span className="block text-xs font-bold uppercase mb-1" style={{ color: MUTED }}>Fatura de {fmtMonthLabel(month)}</span><span className="text-[11px] font-semibold" style={{ color: MUTED }}>Vencimento {c.dueDay}</span></div><span className="text-xl font-black"><Money value={total} tone={total > 0 ? "expense" : undefined} /></span></div>
+                  <div className="flex items-center justify-between py-3.5 border-t border-b mb-4" style={{ borderColor: BORDER }}><div><span className="block text-xs font-bold uppercase mb-1" style={{ color: MUTED }}>Fatura de {fmtMonthLabel(month)}</span><span className="text-[11px] font-semibold" style={{ color: (Number(c.closingDay) || 1) === 1 ? "#B45309" : MUTED }}>{cycleLabel(c)}</span></div><span className="text-xl font-black"><Money value={total} tone={total > 0 ? "expense" : undefined} /></span></div>
                   {rows.map((r) => (
                     <div key={r.id} className="flex items-center justify-between py-2 text-sm gap-2">
                       <button onClick={() => setModal({ type: "cardPurchase", cardId: c.id, item: r.purchase })} className="flex-1 text-left cursor-pointer"><span className="font-bold">{r.description} {r.of > 1 && `(${r.number}/${r.of})`}</span></button>
