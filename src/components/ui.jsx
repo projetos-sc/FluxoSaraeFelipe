@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useState } from "react";
 import { X } from "lucide-react";
 import { fmtCurrency } from "../lib/format";
 import { ALERT_BORDER, BORDER, BORDER_SOFT, COUPLE, EXPENSE, INCOME, INK, MUTED, MUTED_PANEL, PANEL_TINT, PAPER, SURFACE, SURFACE_TINT } from "../theme";
+import { inputCls, inputStyle } from "../theme";
 
 export function Money({ value, tone }) {
   const color = tone === "income" ? INCOME : tone === "expense" ? EXPENSE : INK;
@@ -89,3 +90,19 @@ export function ProfileBadge({ name, size = "sm", color }) {
 
 export function Dot({ color }) { return <span className="inline-block w-2 h-2 rounded-full mr-1.5 align-middle shadow-sm" style={{ backgroundColor: color }} />; }
 
+export function PromptDialog({ title, label, initialValue = "", onConfirm, onClose }) {
+  const [value, setValue] = useState(String(initialValue));
+  return (
+    <Modal title={title} onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); onConfirm(value); }}>
+        <Field label={label}>
+          <input className={inputCls} style={inputStyle} inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
+        </Field>
+        <div className="flex gap-3">
+          <Btn variant="ghost" className="flex-1 justify-center py-3" onClick={onClose}>Cancelar</Btn>
+          <Btn type="submit" variant="couple" className="flex-1 justify-center py-3">Confirmar</Btn>
+        </div>
+      </form>
+    </Modal>
+  );
+}

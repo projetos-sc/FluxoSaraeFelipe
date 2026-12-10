@@ -1,9 +1,9 @@
-import React from "react";
+import React, { useState } from "react";
 import { Receipt, TrendingUp, ArrowUpCircle, ArrowDownCircle, Landmark, Scale, Zap } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 import { BORDER, BORDER_SOFT, COUPLE, EXPENSE, INCOME, INK, MUTED, MUTED_PANEL, PANEL, SURFACE, profileColor } from "../theme";
-import { Money, SectionTitle, Card, EmptyState, Dot } from "../components/ui";
-import { fmtCurrency, fmtDate, fmtMonthLabel } from "../lib/format";
+import { Money, SectionTitle, Card, EmptyState, Dot, PromptDialog } from "../components/ui";
+import { fmtCurrency, fmtDate, fmtMonthLabel, parseDecimal } from "../lib/format";
 import { transactionAffectsBalance } from "../lib/transactions";
 import { getInvestmentSummary } from "../lib/investments";
 
@@ -27,21 +27,26 @@ export default function Dashboard({ data, month, profileFilter, profileName, set
     ? (data.profiles || []).filter((p) => p.key === "p1" || p.key === "p2").reduce((acc, p) => acc + getCumulativeForProfile(p.key), 0)
     : getCumulativeForProfile(profileFilter);
 
+  const [editingBalance, setEditingBalance] = useState(false);
   const handleEditInitialBalance = () => {
     if (profileFilter === "all") {
       showToast("Selecione um perfil específico para alterar a base inicial.");
       return;
     }
-    const currentVal = initialBalances[profileFilter] || 0;
-    const val = prompt(`Informe o Saldo Inicial acumulado de ${profileName(profileFilter)} (R$):`, currentVal);
-    if (val !== null && !isNaN(Number(val.replace(",", ".")))) {
-      const num = Number(val.replace(",", "."));
-      setData((prev) => ({
-        ...prev,
-        initialBalances: { ...(prev.initialBalances || {}), [profileFilter]: num }
-      }));
-      showToast("Base inicial atualizada com sucesso!");
+    setEditingBalance(true);
+  };
+  const confirmInitialBalance = (value) => {
+    const num = parseDecimal(value);
+    if (num === null) {
+      showToast("Valor inválido");
+      return;
     }
+    setData((prev) => ({
+      ...prev,
+      initialBalances: { ...(prev.initialBalances || {}), [profileFilter]: num }
+    }));
+    setEditingBalance(false);
+    showToast("Base inicial atualizada com sucesso!");
   };
 
   const catMap = {}; realizedMonthTx.filter((t) => t.direction === "out").forEach((t) => { catMap[t.category] = (catMap[t.category] || 0) + Number(t.amount); });
@@ -191,6 +196,15 @@ export default function Dashboard({ data, month, profileFilter, profileName, set
           )}
         </div>
       </div>
+      {editingBalance && (
+        <PromptDialog
+          title={`Base inicial de ${profileName(profileFilter)}`}
+          label="Saldo inicial acumulado (R$)"
+          initialValue={initialBalances[profileFilter] || 0}
+          onConfirm={confirmInitialBalance}
+          onClose={() => setEditingBalance(false)}
+        />
+      )}
     </div>
   );
 }

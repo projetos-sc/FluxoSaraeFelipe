@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Plus, Pencil, Trash2, Check, X, Upload, Download } from "lucide-react";
 import { doc, getDoc } from "firebase/firestore";
 import { todayStr } from "./lib/dates";
+import { parseDecimal } from "./lib/format";
 
 const MUTED = "var(--c-muted, #6E6E63)";
 const INK = "var(--c-ink, #1E251D)";
@@ -197,6 +198,16 @@ function AccountsManager({ data, profileKey, onSave, onDelete, onToggle }) {
   );
 }
 
+function InitialBalanceField({ profile, value, onSave }) {
+  const [text, setText] = useState(String(value));
+  return (
+    <>
+      <input aria-label={"Saldo inicial de " + profile.name} className={inputCls} style={inputStyle} value={text} inputMode="decimal" onChange={(e) => setText(e.target.value)} />
+      <button className="mt-3 w-full rounded-xl py-2.5 text-sm font-bold text-white" style={{ background: "var(--c-couple-grad)" }} onClick={() => onSave(profile.key, text)}>Salvar base</button>
+    </>
+  );
+}
+
 export default function SettingsTab({
   data,
   setData,
@@ -363,8 +374,8 @@ export default function SettingsTab({
   const deleteCard = (id) => setData((prev) => ({ ...prev, cards: (prev.cards || []).filter((c) => c.id !== id), cardPurchases: (prev.cardPurchases || []).filter((p) => p.cardId !== id) }));
 
   const saveInitialBalance = (profileKey, value) => {
-    const num = Number(String(value).replace(",", "."));
-    if (!Number.isFinite(num)) return showToast("Saldo inválido");
+    const num = parseDecimal(value);
+    if (num === null) return showToast("Saldo inválido");
     if (!window.confirm("Confirmar alteração do saldo inicial de " + profileName(profileKey) + "?")) return;
     setData((prev) => ({ ...prev, initialBalances: { ...(prev.initialBalances || {}), [profileKey]: num } }));
     showToast("Saldo inicial atualizado");
@@ -443,8 +454,7 @@ export default function SettingsTab({
             {(data.profiles || []).filter((p) => profileFilter === "all" || p.key === profileFilter).map((p) => (
               <div key={p.key} className="rounded-2xl border p-4" style={{ borderColor: BORDER }}>
                 <div className="mb-3"><ProfileChip profile={p} /></div>
-                <input id={"settings_initial_" + p.key} type="number" step="0.01" className={inputCls} style={inputStyle} defaultValue={Number(data.initialBalances?.[p.key] || 0)} />
-                <button className="mt-3 w-full rounded-xl py-2.5 text-sm font-bold text-white" style={{ background: "var(--c-couple-grad)" }} onClick={() => saveInitialBalance(p.key, document.getElementById("settings_initial_" + p.key)?.value)}>Salvar base</button>
+                <InitialBalanceField profile={p} value={Number(data.initialBalances?.[p.key] || 0)} onSave={saveInitialBalance} />
               </div>
             ))}
           </div>
