@@ -105,3 +105,17 @@ export function toggleStatementPaid(data, cardId, month) {
   if (next[key]) delete next[key]; else next[key] = true;
   return { ...data, paidStatements: next };
 }
+
+export function setCardActive(data, cardId, active) {
+  return { ...data, cards: (data.cards || []).map((c) => (c.id === cardId ? { ...c, active } : c)) };
+}
+
+export function deleteCardWithPurchases(data, cardId) {
+  const paid = Object.fromEntries(Object.entries(data.paidStatements || {}).filter(([key]) => !key.startsWith(`${cardId}-`)));
+  return {
+    ...data,
+    cards: (data.cards || []).filter((c) => c.id !== cardId),
+    cardPurchases: (data.cardPurchases || []).filter((p) => p.cardId !== cardId),
+    paidStatements: paid,
+  };
+}

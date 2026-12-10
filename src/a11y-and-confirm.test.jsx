@@ -93,3 +93,50 @@ describe("botões só com ícone têm nome acessível", () => {
     expect(onChange).toHaveBeenLastCalledWith("2027-01");
   });
 });
+
+describe("Cartões: arquivar e excluir iguais em Cartões e em Ajustes", () => {
+  const settingsProps = (data, f) => ({ data, skipNextSave: { current: false }, savedPin: "", db: null, appId: "x", contextTab: "cards", profileFilter: "p1", migrateData, showToast: f.showToast, setModal: f.setModal, setSavedPin: vi.fn(), setData: f.setData });
+  const finalData = (f, base) => f.setData.mock.calls.reduce((acc, [upd]) => (typeof upd === "function" ? upd(acc) : upd), base);
+
+  it("Cartões: lixeira abre o diálogo com as duas opções", () => {
+    const data = sampleData();
+    render(<CardsTab data={data} month="2026-12" profileFilter="all" profileName={nameOf(data)} paidStatements={{}} {...fns()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Excluir cartão Nubank Felipe" }));
+    expect(screen.getByText("Arquivar (recomendado)")).toBeTruthy();
+    expect(screen.getByText(/Excluir de vez \(remove 1 compra/)).toBeTruthy();
+  });
+
+  it.each([["Arquivar (recomendado)"], [/Excluir de vez \(remove/]])("os dois caminhos dão o mesmo resultado para %s", (label) => {
+    const base = sampleData();
+    const a = fns();
+    const { unmount } = render(<CardsTab data={base} month="2026-12" profileFilter="all" profileName={nameOf(base)} paidStatements={{}} {...a} />);
+    fireEvent.click(screen.getByRole("button", { name: "Excluir cartão Nubank Felipe" }));
+    fireEvent.click(screen.getByText(label));
+    const viaCards = finalData(a, base);
+    unmount();
+
+    const b = fns();
+    render(<SettingsTab {...settingsProps(base, b)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Excluir cartão Nubank Felipe" }));
+    fireEvent.click(screen.getByText(label));
+    expect(finalData(b, base)).toEqual(viaCards);
+  });
+
+  it("arquivado: aparece em Arquivados com Reativar, e some da escolha de compra", () => {
+    const data = sampleData(); data.cards[0].active = false;
+    const a = fns();
+    render(<CardsTab data={data} month="2026-12" profileFilter="all" profileName={nameOf(data)} paidStatements={{}} {...a} />);
+    expect(screen.getByText("Arquivados (1)")).toBeTruthy();
+    fireEvent.click(screen.getByText("Arquivados (1)"));
+    fireEvent.click(screen.getByRole("button", { name: "Reativar cartão Nubank Felipe" }));
+    expect(finalData(a, data).cards[0].active).toBe(true);
+  });
+});
+
+describe("Compra no cartão não oferece cartão arquivado", () => {
+  it("o select só tem cartões ativos", () => {
+    const data = sampleData(); data.cards[0].active = false;
+    render(<ModalRouter modal={{ type: "cardPurchase" }} data={data} month="2026-12" profileFilter="all" onClose={vi.fn()} setData={vi.fn()} addItem={vi.fn()} updateItem={vi.fn()} removeItem={vi.fn()} showToast={vi.fn()} />);
+    expect(screen.queryByRole("option", { name: "Nubank Felipe" })).toBeNull();
+  });
+});

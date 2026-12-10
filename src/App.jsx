@@ -346,7 +346,7 @@ export default function App() {
       {tab === "dashboard" && <Dashboard data={viewData} month={month} profileFilter={profileFilter} profileName={profileName} setTab={setTab} setModal={setModal} setData={setData} showToast={showToast} />}
       {tab === "transactions" && <TransactionsTab data={viewData} month={month} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} addItem={addItem} updateItem={updateItem} showToast={showToast} togglePaidStatement={togglePaidStatement} />}
 
-      {tab === "cards" && <CardsTab data={viewData} month={month} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} paidStatements={data.paidStatements || {}} togglePaidStatement={togglePaidStatement} showToast={showToast} />}
+      {tab === "cards" && <CardsTab data={viewData} month={month} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} paidStatements={data.paidStatements || {}} togglePaidStatement={togglePaidStatement} showToast={showToast} setData={setData} />}
       {tab === "investments" && <InvestmentsTab data={viewData} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} updateItem={updateItem} showToast={showToast} setData={setData} />}
       {tab === "settings" && <SettingsTab data={data} setData={setData} showToast={showToast} skipNextSave={skipNextSave} setModal={setModal} savedPin={savedPin} setSavedPin={setSavedPin} db={db} appId={appId} contextTab={settingsContext} profileFilter={profileFilter} migrateData={migrateData} />}
     </div>

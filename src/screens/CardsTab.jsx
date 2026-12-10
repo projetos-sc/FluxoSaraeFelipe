@@ -2,21 +2,24 @@ import React, { useState } from "react";
 import { CreditCard, Plus, Trash2, Pencil } from "lucide-react";
 import { BORDER, CARD_BLUE, COUPLE, EXPENSE, INCOME, MUTED, profileColor } from "../theme";
 import { Money, SectionTitle, Card, Btn, ConfirmDialog, EmptyState, Dot } from "../components/ui";
+import CardRemoveDialog from "../components/CardRemoveDialog";
 import { fmtCurrency, fmtMonthLabel } from "../lib/format";
-import { installmentsForCardMonth } from "../lib/cards";
+import { installmentsForCardMonth, setCardActive } from "../lib/cards";
 
 const cycleLabel = (c) => {
   const closing = Number(c.closingDay) || 1;
   return `Fecha dia ${closing}${closing === 1 ? " — confira o dia de fechamento" : ""} · vence dia ${c.dueDay}`;
 };
 
-export default function CardsTab({ data, month, profileFilter, profileName, setModal, removeItem, paidStatements, togglePaidStatement, showToast }) {
-  const [confirmDeleteCardId, setConfirmDeleteCardId] = useState(null); const [confirmDeletePurchaseId, setConfirmDeletePurchaseId] = useState(null);
-  const cards = (data.cards || []).filter((c) => profileFilter === "all" ? (c.profileKey === "p1" || c.profileKey === "p2") : c.profileKey === profileFilter);
+export default function CardsTab({ data, month, profileFilter, profileName, setModal, removeItem, paidStatements, togglePaidStatement, showToast, setData }) {
+  const [removeCardId, setRemoveCardId] = useState(null); const [showArchived, setShowArchived] = useState(false); const [confirmDeletePurchaseId, setConfirmDeletePurchaseId] = useState(null);
+  const scoped = (data.cards || []).filter((c) => profileFilter === "all" ? (c.profileKey === "p1" || c.profileKey === "p2") : c.profileKey === profileFilter);
+  const cards = scoped.filter((c) => c.active !== false); const archivedCards = scoped.filter((c) => c.active === false);
+  const removeCard = scoped.find((c) => c.id === removeCardId);
   return (
     <div>
       <div className="flex items-center justify-between mb-5"><SectionTitle subtitle={`${cards.length} cartões`}>Cartões</SectionTitle><Btn variant="couple" onClick={() => setModal({ type: "card" })}><Plus size={16} /> Novo</Btn></div>
-      {cards.length === 0 ? <Card className="p-8"><EmptyState icon={CreditCard} title="Nenhum cartão" /></Card> : (
+      {scoped.length === 0 ? <Card className="p-8"><EmptyState icon={CreditCard} title="Nenhum cartão" /></Card> : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {cards.map((c) => {
             const rows = installmentsForCardMonth(data.cardPurchases, c, month);
@@ -34,7 +37,7 @@ export default function CardsTab({ data, month, profileFilter, profileName, setM
                     </div>
                     <div className="flex items-center gap-1">
                       <button aria-label={`Editar cartão ${c.name}`} onClick={() => setModal({ type: "card", item: c })} className="p-2 hover:bg-black/5 rounded-lg" style={{ color: MUTED }}><Pencil size={15} /></button>
-                      <button aria-label={`Excluir cartão ${c.name}`} onClick={() => setConfirmDeleteCardId(c.id)} className="p-2 hover:bg-black/5 rounded-lg" style={{ color: EXPENSE }}><Trash2 size={15} /></button>
+                      <button aria-label={`Excluir cartão ${c.name}`} onClick={() => setRemoveCardId(c.id)} className="p-2 hover:bg-black/5 rounded-lg" style={{ color: EXPENSE }}><Trash2 size={15} /></button>
                     </div>
                   </div>
                   <div className="flex items-center justify-between py-3.5 border-t border-b mb-4" style={{ borderColor: BORDER }}><div><span className="block text-xs font-bold uppercase mb-1" style={{ color: MUTED }}>Fatura de {fmtMonthLabel(month)}</span><span className="text-[11px] font-semibold" style={{ color: (Number(c.closingDay) || 1) === 1 ? "#B45309" : MUTED }}>{cycleLabel(c)}</span></div><span className="text-xl font-black"><Money value={total} tone={total > 0 ? "expense" : undefined} /></span></div>
@@ -51,7 +54,21 @@ export default function CardsTab({ data, month, profileFilter, profileName, setM
           })}
         </div>
       )}
-      {confirmDeleteCardId && <ConfirmDialog title="Excluir cartão?" message="As compras parceladas também serão removidas." onConfirm={() => { removeItem("cards", confirmDeleteCardId); setConfirmDeleteCardId(null); showToast("Excluído"); }} onClose={() => setConfirmDeleteCardId(null)} />}
+      {archivedCards.length > 0 && (
+        <div className="mt-8">
+          <button onClick={() => setShowArchived((v) => !v)} className="text-sm font-bold cursor-pointer" style={{ color: MUTED }}>Arquivados ({archivedCards.length})</button>
+          {showArchived && archivedCards.map((c) => (
+            <Card key={c.id} className="p-4 mt-3 flex items-center justify-between gap-3">
+              <span className="text-sm font-bold">{c.name} <span style={{ color: MUTED }}>· {profileName(c.profileKey)}</span></span>
+              <div className="flex items-center gap-1">
+                <button aria-label={`Reativar cartão ${c.name}`} onClick={() => { setData((prev) => setCardActive(prev, c.id, true)); showToast("Cartão reativado"); }} className="px-3 py-1.5 text-xs font-bold rounded-lg hover:bg-black/5" style={{ color: COUPLE }}>Reativar</button>
+                <button aria-label={`Excluir cartão ${c.name}`} onClick={() => setRemoveCardId(c.id)} className="p-2 hover:bg-black/5 rounded-lg" style={{ color: EXPENSE }}><Trash2 size={15} /></button>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+      {removeCard && <CardRemoveDialog card={removeCard} purchaseCount={(data.cardPurchases || []).filter((p) => p.cardId === removeCard.id).length} setData={setData} showToast={showToast} onClose={() => setRemoveCardId(null)} />}
       {confirmDeletePurchaseId && <ConfirmDialog title="Excluir compra?" message="Removerá de todas as faturas." onConfirm={() => { removeItem("cardPurchases", confirmDeletePurchaseId); setConfirmDeletePurchaseId(null); showToast("Excluída"); }} onClose={() => setConfirmDeletePurchaseId(null)} />}
     </div>
   );

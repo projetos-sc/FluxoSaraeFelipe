@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   statementMonthForPurchase, statementDueDate, purchaseInstallments,
   installmentsForCardMonth, cardStatementStartMonth, defaultPurchaseDate,
-  buildCardStatements, withCardStatements, toggleStatementPaid,
+  buildCardStatements, withCardStatements, toggleStatementPaid, setCardActive, deleteCardWithPurchases,
 } from "./cards";
 
 describe("statementMonthForPurchase", () => {
@@ -137,5 +137,29 @@ describe("withCardStatements e toggleStatementPaid", () => {
     const once = toggleStatementPaid(data(), "c1", "2026-12");
     expect(once.paidStatements).toEqual({ "c1-2026-12": true });
     expect(toggleStatementPaid(once, "c1", "2026-12").paidStatements).toEqual({});
+  });
+});
+
+describe("setCardActive e deleteCardWithPurchases", () => {
+  const data = () => ({
+    cards: [{ id: "c1", name: "A", active: true }, { id: "c2", name: "B", active: true }],
+    cardPurchases: [{ id: "p1", cardId: "c1" }, { id: "p2", cardId: "c2" }, { id: "p3", cardId: "c1" }],
+    paidStatements: { "c1-2026-12": true, "c2-2026-12": true },
+  });
+  it("arquivar não mexe em compras nem em faturas pagas", () => {
+    const out = setCardActive(data(), "c1", false);
+    expect(out.cards.find((c) => c.id === "c1").active).toBe(false);
+    expect(out.cards.find((c) => c.id === "c2").active).toBe(true);
+    expect(out.cardPurchases).toHaveLength(3);
+    expect(out.paidStatements).toEqual(data().paidStatements);
+  });
+  it("reativar volta active para true", () => {
+    expect(setCardActive(setCardActive(data(), "c1", false), "c1", true).cards[0].active).toBe(true);
+  });
+  it("excluir de vez remove cartão, compras e marcas de pago só dele", () => {
+    const out = deleteCardWithPurchases(data(), "c1");
+    expect(out.cards.map((c) => c.id)).toEqual(["c2"]);
+    expect(out.cardPurchases.map((p) => p.id)).toEqual(["p2"]);
+    expect(out.paidStatements).toEqual({ "c2-2026-12": true });
   });
 });
