@@ -18,6 +18,8 @@ export function splitInstallments(totalCents, count) {
   return parts;
 }
 
+export const INVALID_AMOUNT_MESSAGE = "Informe um valor maior que zero";
+
 export function parsePositiveMoney(value, allowZero = false) {
   if (value === null || value === undefined || value === "") return null;
   const n = Number(value);

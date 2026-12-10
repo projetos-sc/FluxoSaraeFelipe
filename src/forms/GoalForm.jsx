@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { inputCls, inputStyle } from "../theme";
 import { Btn, Field, Modal } from "../components/ui";
 import { getProfileCatalog } from "../dataConfig";
+import { parsePositiveMoney, INVALID_AMOUNT_MESSAGE } from "../lib/money";
 
 export default function GoalForm({ modal, onClose, data, addItem, updateItem, defaultProfile, showToast }) {
   const editing = modal.item;
@@ -13,8 +14,10 @@ export default function GoalForm({ modal, onClose, data, addItem, updateItem, de
   useEffect(() => { const list = getProfileCatalog(data, "goalCategoryCatalog", profileKey); setCategoryId((c) => list.some((x) => x.id === c) ? c : (list[0]?.id || "")); }, [profileKey, data]);
   const save = () => {
     const category = getProfileCatalog(data, "goalCategoryCatalog", profileKey, true).find((c) => c.id === categoryId);
-    if (!profileKey || !name.trim() || !targetAmount || !category) { showToast("Preencha perfil, nome, categoria e valor alvo"); return; }
-    const p = { profileKey, name: name.trim(), category: category.name, categoryId: category.id, targetAmount: Number(targetAmount), currentAmount: editing?.currentAmount || 0 };
+    if (!profileKey || !name.trim() || !category) { showToast("Preencha perfil, nome, categoria e valor alvo"); return; }
+    const target = parsePositiveMoney(targetAmount);
+    if (target === null) { showToast(INVALID_AMOUNT_MESSAGE); return; }
+    const p = { profileKey, name: name.trim(), category: category.name, categoryId: category.id, targetAmount: target, currentAmount: editing?.currentAmount || 0 };
     if (editing) updateItem("goals", editing.id, p); else addItem("goals", p);
     showToast("Objetivo salvo");
     onClose();

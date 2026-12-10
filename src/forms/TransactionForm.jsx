@@ -3,6 +3,7 @@ import { EXPENSE, INCOME, MUTED, inputCls, inputStyle } from "../theme";
 import { Btn, Field, Modal } from "../components/ui";
 import { todayStr, currentMonthStr } from "../lib/dates";
 import { getProfileCatalog, getAccountsForProfile } from "../dataConfig";
+import { parsePositiveMoney, INVALID_AMOUNT_MESSAGE } from "../lib/money";
 
 export default function TransactionForm({ modal, onClose, data, addItem, updateItem, month, defaultProfile, showToast }) {
   const editing = modal.item;
@@ -35,16 +36,18 @@ export default function TransactionForm({ modal, onClose, data, addItem, updateI
   }, [profileKey, data]);
 
   const save = () => {
-    if (!profileKey || !description.trim() || !amount || !categoryId || !accountId) {
+    if (!profileKey || !description.trim() || !categoryId || !accountId) {
       showToast("Preencha perfil, categoria e conta");
       return;
     }
+    const amountValue = parsePositiveMoney(amount);
+    if (amountValue === null) { showToast(INVALID_AMOUNT_MESSAGE); return; }
     const cat = getProfileCatalog(data, catKey, profileKey, true).find((c) => c.id === categoryId);
     const account = getAccountsForProfile(data, profileKey, true).find((a) => a.id === accountId);
     if (!cat || !account) return;
     const institution = account.institutionId ? (data.financialInstitutions || []).find((i) => i.id === account.institutionId) : null;
     const bank = account.type === "wallet" ? "Carteira" : (institution?.name || "Instituição");
-    const p = { profileKey, date, description: description.trim(), category: cat.name, categoryId: cat.id, accountId: account.id, bank, direction, amount: Number(amount), status };
+    const p = { profileKey, date, description: description.trim(), category: cat.name, categoryId: cat.id, accountId: account.id, bank, direction, amount: amountValue, status };
     if (editing) updateItem("transactions", editing.id, p); else addItem("transactions", p);
     showToast("Lançamento salvo");
     onClose();

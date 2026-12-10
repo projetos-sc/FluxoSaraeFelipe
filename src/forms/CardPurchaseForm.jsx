@@ -4,6 +4,7 @@ import { Btn, Field, Modal } from "../components/ui";
 import { getProfileCatalog } from "../dataConfig";
 import { defaultPurchaseDate, statementMonthForPurchase } from "../lib/cards";
 import { fmtMonthLabel } from "../lib/format";
+import { parsePositiveMoney, INVALID_AMOUNT_MESSAGE } from "../lib/money";
 
 export default function CardPurchaseForm({ modal, onClose, data, addItem, updateItem, defaultProfile, showToast, month }) {
   const editing = modal.item;
@@ -23,11 +24,16 @@ export default function CardPurchaseForm({ modal, onClose, data, addItem, update
     const card = (data.cards || []).find((c) => c.id === cardId);
     const profileKey = card?.profileKey || selectedProfileKey;
     const category = getProfileCatalog(data, "expenseCategoryCatalog", profileKey, true).find((c) => c.id === categoryId);
-    if (!card || !profileKey || !description.trim() || !totalAmount || !category) { showToast("Preencha cartão, descrição, categoria e valor"); return; }
+    if (!card || !profileKey || !description.trim() || !category) { showToast("Preencha cartão, descrição, categoria e valor"); return; }
+    const total = parsePositiveMoney(totalAmount);
+    if (total === null) { showToast(INVALID_AMOUNT_MESSAGE); return; }
+    const parcelas = Math.floor(Number(installments));
+    const installmentCount = Number.isFinite(parcelas) && parcelas >= 1 ? parcelas : 1;
+    if (installmentCount > 99) { showToast("Parcelas devem ser de 1 a 99"); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(purchaseDate)) { showToast("Informe a data da compra"); return; }
     const statementMonth = statementMonthForPurchase(purchaseDate, card.closingDay);
     if (!statementMonth) { showToast("Informe uma data válida"); return; }
-    const p = { cardId: card.id, profileKey, description: description.trim(), category: category.name, categoryId: category.id, purchaseDate, totalAmount: Number(totalAmount), installments: Math.max(1, Number(installments) || 1) };
+    const p = { cardId: card.id, profileKey, description: description.trim(), category: category.name, categoryId: category.id, purchaseDate, totalAmount: total, installments: installmentCount };
     if (editing) updateItem("cardPurchases", editing.id, p); else addItem("cardPurchases", p);
     showToast(`Compra lançada na fatura de ${fmtMonthLabel(statementMonth)}`);
     onClose();
