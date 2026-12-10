@@ -22,7 +22,7 @@
 
 ## Decisões deste plano (o casal pode discordar)
 
-1. **Vencimento:** se `dueDay <= closingDay`, a fatura vence no mês **seguinte** ao do fechamento (ex.: fecha 25, vence 5). Hoje ela cai sempre no mesmo mês. Para cartões com `dueDay > closingDay` nada muda.
+1. **Vencimento:** se `dueDay <= closingDay`, a fatura vence no mês **seguinte** ao do fechamento (ex.: fecha 25, vence 5). Hoje ela cai sempre no mesmo mês. Para cartões com `dueDay > closingDay` nada muda. Vencimentos informados pelo casal: cartão da Sara vence dia 3 e o de Felipe dia 20; os dias de fechamento ainda não são conhecidos. Um cartão que vence dia 3 quase sempre fecha no fim do mês anterior (`dueDay <= closingDay`), então a fatura da Sara deve passar a cair no mês seguinte ao de hoje; o de Felipe (vence dia 20) deve ficar como está.
 2. **Cartão arquivado** continua gerando as faturas que já tinha (histórico e pendências), mas some da escolha de cartão em novas compras.
 3. **Pago:** lançamento e aba Cartões leem e gravam o mesmo `paidStatements`. Faturas já marcadas como pagas nos dois lugares antigos são preservadas na migração.
 4. **Histórico de patrimônio antigo** (sem `byProfile`) só aparece na visão do casal; nas visões de Felipe ou Sara é omitido, porque não dá para saber de quem era o valor.
@@ -138,8 +138,9 @@
   - formulário novo com `month="2026-11"` (mês atual simulado ≠) abre com a data `2026-11-01`; editar uma compra com `purchaseDate: "2026-09-14"` **mantém** `2026-09-14` ao salvar mesmo com `month="2026-12"`; compra de `2026-11-20` em cartão que fecha dia 10 grava `purchaseDate: "2026-11-20"` e o aviso diz `Compra lançada na fatura de dez/2026` (usar o texto exato de `fmtMonthLabel("2026-12")`).
   - `CardsTab`: excluir cartão ou compra confirma, chama `removeItem` **e** `showToast`, sem erro no console.
   - O card mostra "Fecha dia X · vence dia Y".
+  - Cartão com `closingDay === 1` (o padrão de quem nunca ajustou) mostra o aviso "Fecha dia 1 — confira o dia de fechamento", porque agora uma compra com data depois do dia 1 vai para a fatura seguinte.
 - [ ] **Step 2: Rodar** `npx vitest run src/forms src/screens` — esperado: FALHA.
-- [ ] **Step 3: Implementar:** estado `purchaseDate` (inicial `editing?.purchaseDate || defaultPurchaseDate(month)`), validação `^\d{4}-\d{2}-\d{2}$`, `purchaseDate` real no objeto salvo (no lugar de `month + "-01"`); `CardsTab` recebe `showToast`; linha de ciclo no card.
+- [ ] **Step 3: Implementar:** estado `purchaseDate` (inicial `editing?.purchaseDate || defaultPurchaseDate(month)`), validação `^\d{4}-\d{2}-\d{2}$`, `purchaseDate` real no objeto salvo (no lugar de `month + "-01"`); `CardsTab` recebe `showToast`; linha de ciclo no card e o aviso para `closingDay === 1`.
 - [ ] **Step 4: Rodar** `npm test` — esperado: PASSA.
 - [ ] **Step 5: Commit** `fix: compra de cartão com data própria e aviso ao excluir`.
 
