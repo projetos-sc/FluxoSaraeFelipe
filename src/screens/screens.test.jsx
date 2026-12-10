@@ -125,3 +125,24 @@ describe("CardsTab: exclusão e ciclo do cartão", () => {
     expect(screen.getByText(/Fecha dia 1 — confira o dia de fechamento/)).toBeTruthy();
   });
 });
+
+describe("InvestmentsTab: histórico de patrimônio por perfil", () => {
+  const withSara = () => { const d = sampleData(); d.investments.push({ id: "i2", profileKey: "p2", description: "CDB", category: "Renda fixa", institution: "XP", investedAmount: 400, marketValue: 500 }); return d; };
+  it("com filtro de Felipe, registrar grava o total do casal e o valor de cada um", () => {
+    const data = withSara();
+    const f = fns();
+    render(<InvestmentsTab data={data} profileFilter="p1" profileName={nameOf(data)} {...f} />);
+    fireEvent.click(screen.getByText("Registrar histórico"));
+    const out = f.setData.mock.calls[0][0](data);
+    expect(out.netWorthHistory.at(-1)).toMatchObject({ total: 1600, byProfile: { p1: 1100, p2: 500 } });
+  });
+  it("histórico antigo não aparece na visão de um perfil, mas aparece na do casal", () => {
+    const data = withSara(); data.netWorthHistory = [{ month: "2026-10", total: 900 }];
+    const f = fns();
+    const { container, unmount } = render(<InvestmentsTab data={data} profileFilter="p1" profileName={nameOf(data)} {...f} />);
+    expect(container.querySelector(".recharts-responsive-container")).toBeNull();
+    unmount();
+    const again = render(<InvestmentsTab data={data} profileFilter="all" profileName={nameOf(data)} {...f} />);
+    expect(again.container.querySelector(".recharts-responsive-container")).not.toBeNull();
+  });
+});

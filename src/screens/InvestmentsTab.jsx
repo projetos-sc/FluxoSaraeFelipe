@@ -5,17 +5,15 @@ import { ALERT_BORDER, BORDER, COUPLE, EXPENSE, INCOME, INK, MUTED, MUTED_PANEL,
 import { Money, SectionTitle, Card, Btn, ConfirmDialog } from "../components/ui";
 import { currentMonthStr } from "../lib/dates";
 import { fmtCurrency, fmtMonthLabel } from "../lib/format";
-import { getInvestmentSummary } from "../lib/investments";
+import { getInvestmentSummary, recordNetWorthSnapshot, netWorthSeries } from "../lib/investments";
 
 export default function InvestmentsTab({ data, profileFilter, profileName, setModal, removeItem, updateItem, showToast, setData }) {
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const { items, invested, market, gain, gainPct } = getInvestmentSummary(data, profileFilter);
-  const history = data.netWorthHistory || [];
+  const history = netWorthSeries(data.netWorthHistory, profileFilter);
   const handleRecordSnapshot = () => {
-    const cur = currentMonthStr(); const idx = history.findIndex((h) => h.month === cur);
-    const n = { month: cur, total: market };
-    let next; if (idx >= 0) { next = [...history]; next[idx] = n; } else { next = [...history, n].sort((a, b) => a.month.localeCompare(b.month)); }
-    setData((prev) => ({ ...prev, netWorthHistory: next })); showToast("Evolução registrada");
+    setData((prev) => ({ ...prev, netWorthHistory: recordNetWorthSnapshot(prev, currentMonthStr()) }));
+    showToast("Evolução registrada");
   };
   return (
     <div>
