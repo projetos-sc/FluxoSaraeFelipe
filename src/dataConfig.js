@@ -77,6 +77,7 @@ export const DEFAULT_STATE = {
   goals: [],
   netWorthHistory: [],
   paidStatements: {},
+  settings: { cardStatementStartMonth: "2026-11" },
 };
 
 function catalogStableId(prefix, name, profileKey) {
@@ -181,6 +182,12 @@ export function migrateData(raw) {
   };
 
   const manualTransactions = (Array.isArray(base.transactions) ? base.transactions : []).filter((t) => !t.isCardStatement);
+  // Faturas deixaram de ser gravadas: o status "pago" das antigas é absorvido em paidStatements.
+  next.paidStatements = { ...(base.paidStatements || {}) };
+  (Array.isArray(base.transactions) ? base.transactions : []).forEach((t) => {
+    if (t.isCardStatement && t.status === "paid" && t.cardId && t.statementMonth) next.paidStatements[`${t.cardId}-${t.statementMonth}`] = true;
+  });
+  next.settings = { ...DEFAULT_STATE.settings, ...(base.settings || {}) };
   next.transactions = manualTransactions.map((t) => {
     const profileKey = t.profileKey || next.profiles[0]?.key || "p1";
     const bankName = String(t.bank || "Carteira").trim() || "Carteira";

@@ -57,3 +57,51 @@ export function cardStatementStartMonth(data) {
 export function defaultPurchaseDate(month, today = todayStr()) {
   return String(today).slice(0, 7) === month ? today : `${month}-01`;
 }
+
+// Faturas são derivadas dos cartões e compras; nada disso é gravado em `transactions`.
+export function buildCardStatements(data) {
+  const startMonth = cardStatementStartMonth(data);
+  const paid = data?.paidStatements || {};
+  const cards = (data?.cards || []).filter((c) => c.profileKey === "p1" || c.profileKey === "p2");
+  const rows = [];
+  cards.forEach((card) => {
+    const cents = new Map();
+    (data.cardPurchases || []).filter((p) => p.cardId === card.id).forEach((purchase) => {
+      purchaseInstallments(purchase, card).forEach(({ month, amountCents }) => {
+        if (month < startMonth) return;
+        cents.set(month, (cents.get(month) || 0) + amountCents);
+      });
+    });
+    [...cents.keys()].sort().forEach((month) => {
+      rows.push({
+        id: `card-statement-${card.id}-${month}`,
+        profileKey: card.profileKey,
+        direction: "out",
+        description: `Cartão de Crédito • ${card.name}`,
+        category: "Fatura de Cartão",
+        categoryId: null,
+        amount: fromCents(cents.get(month)),
+        date: statementDueDate(month, card.closingDay, card.dueDay),
+        status: paid[`${card.id}-${month}`] ? "paid" : "pending",
+        bank: card.name || "Cartão de Crédito",
+        accountId: null,
+        cardId: card.id,
+        statementMonth: month,
+        isCardStatement: true,
+      });
+    });
+  });
+  return rows;
+}
+
+export function withCardStatements(data) {
+  const manual = (data?.transactions || []).filter((t) => !t.isCardStatement);
+  return { ...data, transactions: [...manual, ...buildCardStatements(data)] };
+}
+
+export function toggleStatementPaid(data, cardId, month) {
+  const key = `${cardId}-${month}`;
+  const next = { ...(data.paidStatements || {}) };
+  if (next[key]) delete next[key]; else next[key] = true;
+  return { ...data, paidStatements: next };
+}

@@ -6,7 +6,7 @@ import { todayStr } from "../lib/dates";
 import { fmtDate } from "../lib/format";
 import { transactionStatusInfo } from "../lib/transactions";
 
-export default function TransactionsTab({ data, month, profileFilter, profileName, setModal, removeItem, addItem, updateItem, showToast }) {
+export default function TransactionsTab({ data, month, profileFilter, profileName, setModal, removeItem, addItem, updateItem, showToast, togglePaidStatement }) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
@@ -158,7 +158,7 @@ export default function TransactionsTab({ data, month, profileFilter, profileNam
         <Card>
           {items.map((t, i) => (
             <div key={t.id} className="flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-4 hover:bg-black/5 transition-colors" style={{ borderTop: i > 0 ? `1px solid ${BORDER}` : "none" }}>
-              <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0 cursor-pointer" onClick={() => setModal({ type: "transaction", item: t })}>
+              <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0 cursor-pointer" onClick={() => { if (!t.isCardStatement) setModal({ type: "transaction", item: t }); }}>
                 <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-sm" style={{ backgroundColor: t.direction === "in" ? INCOME_BG : EXPENSE_BG }}>
                   {t.direction === "in"
                     ? <ArrowUpCircle size={19} style={{ color: INCOME }} />
@@ -186,7 +186,8 @@ export default function TransactionsTab({ data, month, profileFilter, profileNam
                   return (
                     <button
                       onClick={() => {
-                        updateItem("transactions", t.id, { status: status.nextStatus });
+                        if (t.isCardStatement) togglePaidStatement(t.cardId, t.statementMonth);
+                        else updateItem("transactions", t.id, { status: status.nextStatus });
                         showToast(status.nextStatus === "pending" ? "Marcado como pendente" : status.nextLabel + " com sucesso");
                       }}
                       className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wide border cursor-pointer hover:opacity-80 transition-opacity"
@@ -200,8 +201,10 @@ export default function TransactionsTab({ data, month, profileFilter, profileNam
               </div>
 
               <div className="flex items-center gap-0.5 sm:gap-1.5">
-                <button onClick={() => { const { id, ...rest } = t; addItem("transactions", { ...rest, date: todayStr() }); showToast("Duplicado"); }} className="p-2.5 shrink-0 cursor-pointer hover:bg-black/10 rounded-xl" style={{ color: MUTED }} title="Duplicar lançamento"><Copy size={16} /></button>
-                <button onClick={() => setConfirmDeleteId(t.id)} className="p-2.5 shrink-0 cursor-pointer hover:bg-black/10 rounded-xl" style={{ color: EXPENSE }} title="Excluir lançamento"><Trash2 size={16} /></button>
+                {!t.isCardStatement && (<button onClick={() => { const { id, ...rest } = t; addItem("transactions", { ...rest, date: todayStr() }); showToast("Duplicado"); }} className="p-2.5 shrink-0 cursor-pointer hover:bg-black/10 rounded-xl" style={{ color: MUTED }} title="Duplicar lançamento"><Copy size={16} /></button>)}
+                {t.isCardStatement
+                  ? <span className="p-2.5 text-[10px] font-bold uppercase" style={{ color: MUTED }} title="Gerada pelos cartões">Auto</span>
+                  : <button onClick={() => setConfirmDeleteId(t.id)} className="p-2.5 shrink-0 cursor-pointer hover:bg-black/10 rounded-xl" style={{ color: EXPENSE }} title="Excluir lançamento"><Trash2 size={16} /></button>}
               </div>
             </div>
           ))}

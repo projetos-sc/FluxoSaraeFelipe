@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   statementMonthForPurchase, statementDueDate, purchaseInstallments,
   installmentsForCardMonth, cardStatementStartMonth, defaultPurchaseDate,
+  buildCardStatements, withCardStatements, toggleStatementPaid,
 } from "./cards";
 
 describe("statementMonthForPurchase", () => {
@@ -73,4 +74,68 @@ describe("cardStatementStartMonth", () => {
 describe("defaultPurchaseDate", () => {
   it("mês atual usa hoje", () => expect(defaultPurchaseDate("2026-12", "2026-12-09")).toBe("2026-12-09"));
   it("outro mês usa o dia 1", () => expect(defaultPurchaseDate("2026-11", "2026-12-09")).toBe("2026-11-01"));
+});
+
+describe("buildCardStatements", () => {
+  const base = () => ({
+    cards: [{ id: "c1", profileKey: "p1", name: "Nubank", closingDay: 10, dueDay: 15, active: true }],
+    cardPurchases: [{ id: "p1", cardId: "c1", description: "TV", totalAmount: 100, installments: 3, purchaseDate: "2026-11-01" }],
+    paidStatements: {},
+    transactions: [],
+  });
+  it("regressão: mesmos valores, datas e ids do algoritmo antigo para dados atuais", () => {
+    const rows = buildCardStatements(base());
+    expect(rows.map((r) => [r.id, r.amount, r.date])).toEqual([
+      ["card-statement-c1-2026-11", 33.33, "2026-11-15"],
+      ["card-statement-c1-2026-12", 33.33, "2026-12-15"],
+      ["card-statement-c1-2027-01", 33.34, "2027-01-15"],
+    ]);
+    expect(rows[0]).toMatchObject({ profileKey: "p1", direction: "out", category: "Fatura de Cartão", description: "Cartão de Crédito • Nubank", cardId: "c1", statementMonth: "2026-11", isCardStatement: true, status: "pending", accountId: null, bank: "Nubank" });
+  });
+  it("duas compras no mesmo cartão e mês viram uma linha com a soma exata", () => {
+    const d = base();
+    d.cardPurchases = [
+      { id: "a", cardId: "c1", description: "A", totalAmount: 0.1, installments: 1, purchaseDate: "2026-11-02" },
+      { id: "b", cardId: "c1", description: "B", totalAmount: 0.2, installments: 1, purchaseDate: "2026-11-03" },
+    ];
+    const rows = buildCardStatements(d);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].amount).toBe(0.3);
+  });
+  it("cartão arquivado continua gerando a fatura", () => {
+    const d = base(); d.cards[0].active = false;
+    expect(buildCardStatements(d)).toHaveLength(3);
+  });
+  it("meses antes do corte não geram fatura", () => {
+    const d = base(); d.cardPurchases[0].purchaseDate = "2026-09-01";
+    expect(buildCardStatements(d).map((r) => r.statementMonth)).toEqual(["2026-11"]);
+    d.settings = { cardStatementStartMonth: "2026-09" };
+    expect(buildCardStatements(d).map((r) => r.statementMonth)).toEqual(["2026-09", "2026-10", "2026-11"]);
+  });
+  it("status paid vem de paidStatements", () => {
+    const d = base(); d.paidStatements = { "c1-2026-12": true };
+    expect(buildCardStatements(d).map((r) => r.status)).toEqual(["pending", "paid", "pending"]);
+  });
+  it("cartão do perfil p3 não gera fatura", () => {
+    const d = base(); d.cards[0].profileKey = "p3";
+    expect(buildCardStatements(d)).toEqual([]);
+  });
+});
+
+describe("withCardStatements e toggleStatementPaid", () => {
+  const data = () => ({
+    cards: [{ id: "c1", profileKey: "p1", name: "N", closingDay: 10, dueDay: 15 }],
+    cardPurchases: [{ id: "p1", cardId: "c1", description: "TV", totalAmount: 10, installments: 1, purchaseDate: "2026-12-01" }],
+    transactions: [{ id: "t1", direction: "in", amount: 1 }, { id: "old", isCardStatement: true }],
+    paidStatements: {},
+  });
+  it("junta lançamentos manuais e faturas, descartando faturas gravadas", () => {
+    const out = withCardStatements(data());
+    expect(out.transactions.map((t) => t.id)).toEqual(["t1", "card-statement-c1-2026-12"]);
+  });
+  it("toggleStatementPaid alterna e volta ao estado original", () => {
+    const once = toggleStatementPaid(data(), "c1", "2026-12");
+    expect(once.paidStatements).toEqual({ "c1-2026-12": true });
+    expect(toggleStatementPaid(once, "c1", "2026-12").paidStatements).toEqual({});
+  });
 });

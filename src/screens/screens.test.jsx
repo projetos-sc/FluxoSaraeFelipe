@@ -5,6 +5,7 @@ import Dashboard from "./Dashboard";
 import TransactionsTab from "./TransactionsTab";
 import CardsTab from "./CardsTab";
 import InvestmentsTab from "./InvestmentsTab";
+import { withCardStatements } from "../lib/cards";
 
 const month = "2026-12";
 const nameOf = (data) => (key) => data.profiles.find((p) => p.key === key)?.name || key;
@@ -66,5 +67,40 @@ describe("Dashboard: card de investimentos", () => {
     const f = dashboard(sampleData());
     fireEvent.click(screen.getByTitle("Abrir Investimentos do Casal"));
     expect(f.setTab).toHaveBeenCalledWith("investments");
+  });
+});
+
+describe("fatura derivada: Lançamentos e Cartões", () => {
+  it("clicar no status da fatura chama togglePaidStatement e não updateItem", () => {
+    const data = withCardStatements(sampleData());
+    const f = fns();
+    render(<TransactionsTab data={data} month={month} profileFilter="all" profileName={nameOf(data)} {...f} />);
+    fireEvent.click(screen.getByTitle("Marcar como paga"));
+    expect(f.togglePaidStatement).toHaveBeenCalledWith("c1", "2026-12");
+    expect(f.updateItem).not.toHaveBeenCalled();
+  });
+  it("a linha de fatura não tem botão de excluir", () => {
+    const data = withCardStatements(sampleData());
+    render(<TransactionsTab data={data} month={month} profileFilter="all" profileName={nameOf(data)} {...fns()} />);
+    expect(screen.getAllByTitle("Excluir lançamento")).toHaveLength(1);
+  });
+  it("clicar na linha de fatura não abre o modal de edição", () => {
+    const data = withCardStatements(sampleData());
+    const f = fns();
+    render(<TransactionsTab data={data} month={month} profileFilter="all" profileName={nameOf(data)} {...f} />);
+    fireEvent.click(screen.getByText(/Cartão de Crédito/));
+    expect(f.setModal).not.toHaveBeenCalled();
+  });
+  it("a mesma fatura paga aparece paga em Cartões e em Lançamentos", () => {
+    const raw = sampleData(); raw.paidStatements = { "c1-2026-12": true };
+    const data = withCardStatements(raw);
+    const f = fns();
+    const { unmount } = render(<CardsTab data={data} month={month} profileFilter="all" profileName={nameOf(data)} paidStatements={data.paidStatements} {...f} />);
+    expect(screen.getByText(/Fatura Paga/)).toBeTruthy();
+    unmount();
+    render(<TransactionsTab data={data} month={month} profileFilter="all" profileName={nameOf(data)} {...f} />);
+    // Salário (recebido) e a fatura (paga) podem voltar a pendente; nada fica "para pagar".
+    expect(screen.getAllByTitle("Marcar como pendente")).toHaveLength(2);
+    expect(screen.queryByTitle("Marcar como paga")).toBeNull();
   });
 });

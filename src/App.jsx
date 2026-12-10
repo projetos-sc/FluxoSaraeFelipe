@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { LayoutDashboard, Receipt, CreditCard, TrendingUp, Settings, Plus, ChevronLeft, ChevronRight, ArrowUpCircle, ArrowDownCircle, Check, Wallet, Sun, Moon } from "lucide-react";
 import SettingsTab from "./SettingsCenter";
 import PinLockScreen from "./screens/PinLockScreen";
@@ -12,6 +12,7 @@ import { BORDER, BORDER_SOFT, CARD_BLUE, COUPLE, EXPENSE, INCOME, INK, MUTED, PA
 import { ProfileBadge } from "./components/ui";
 import { currentMonthStr, addMonths } from "./lib/dates";
 import { fmtMonthLabel } from "./lib/format";
+import { withCardStatements, toggleStatementPaid } from "./lib/cards";
 import { DEFAULT_STATE, migrateData } from "./dataConfig";
 import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
 import { doc, setDoc, onSnapshot, getDoc } from 'firebase/firestore';
@@ -287,6 +288,10 @@ export default function App() {
   const updateItem = useCallback((key, id, patch) => { setData((prev) => ({ ...prev, [key]: (prev[key] || []).map((it) => (it.id === id ? { ...it, ...patch } : it)) })); }, []);
   const removeItem = useCallback((key, id) => { setData((prev) => ({ ...prev, [key]: (prev[key] || []).filter((it) => it.id !== id) })); }, []);
 
+  // Faturas de cartão são derivadas a cada mudança; as telas leem viewData, Ajustes e formulários leem data.
+  const viewData = useMemo(() => (data && data.profiles ? withCardStatements(data) : data), [data]);
+  const togglePaidStatement = useCallback((cardId, m) => setData((prev) => toggleStatementPaid(prev, cardId, m)), []);
+
   if (!ready || !data || !data.profiles) {
     return (
       <div className="min-h-[520px] h-screen flex flex-col items-center justify-center w-full" style={{ backgroundColor: PAPER }}>
@@ -338,11 +343,11 @@ export default function App() {
 
   const content = (
     <div className="w-full max-w-7xl mx-auto animate-in fade-in duration-300">
-      {tab === "dashboard" && <Dashboard data={data} month={month} profileFilter={profileFilter} profileName={profileName} setTab={setTab} setModal={setModal} setData={setData} showToast={showToast} />}
-      {tab === "transactions" && <TransactionsTab data={data} month={month} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} addItem={addItem} updateItem={updateItem} showToast={showToast} />}
+      {tab === "dashboard" && <Dashboard data={viewData} month={month} profileFilter={profileFilter} profileName={profileName} setTab={setTab} setModal={setModal} setData={setData} showToast={showToast} />}
+      {tab === "transactions" && <TransactionsTab data={viewData} month={month} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} addItem={addItem} updateItem={updateItem} showToast={showToast} togglePaidStatement={togglePaidStatement} />}
 
-      {tab === "cards" && <CardsTab data={data} month={month} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} paidStatements={data.paidStatements || {}} togglePaidStatement={(cardId, m) => setData((prev) => { const k = `${cardId}-${m}`; const next = { ...(prev.paidStatements || {}) }; if (next[k]) delete next[k]; else next[k] = true; return { ...prev, paidStatements: next }; })} />}
-      {tab === "investments" && <InvestmentsTab data={data} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} updateItem={updateItem} showToast={showToast} setData={setData} />}
+      {tab === "cards" && <CardsTab data={viewData} month={month} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} paidStatements={data.paidStatements || {}} togglePaidStatement={togglePaidStatement} />}
+      {tab === "investments" && <InvestmentsTab data={viewData} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} updateItem={updateItem} showToast={showToast} setData={setData} />}
       {tab === "settings" && <SettingsTab data={data} setData={setData} showToast={showToast} skipNextSave={skipNextSave} setModal={setModal} savedPin={savedPin} setSavedPin={setSavedPin} db={db} appId={appId} contextTab={settingsContext} profileFilter={profileFilter} migrateData={migrateData} />}
     </div>
   );
