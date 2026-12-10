@@ -19,7 +19,7 @@ export default function CardForm({ modal, onClose, data, addItem, updateItem, de
     const brand = (data.cardBrands || []).find((b) => b.id === brandId);
     const institution = (data.financialInstitutions || []).find((i) => i.id === institutionId);
     if (!profileKey || !name.trim() || !brand) { showToast("Preencha perfil, nome e bandeira"); return; }
-    const p = { profileKey, name: name.trim(), brand: brand.name, brandId: brand.id, institutionId: institution?.id || null, institution: institution?.name || "", closingDay: Number(closingDay), dueDay: Number(dueDay), color, active: true };
+    const p = { profileKey, name: name.trim(), brand: brand.name, brandId: brand.id, institutionId: institution?.id || null, institution: institution?.name || "", closingDay: Number(closingDay), dueDay: Number(dueDay), color, active: editing ? editing.active !== false : true };
     if (editing) updateItem("cards", editing.id, p); else addItem("cards", p);
     showToast("Cartão salvo");
     onClose();

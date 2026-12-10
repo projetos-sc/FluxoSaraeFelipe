@@ -6,25 +6,26 @@ import { Money, SectionTitle, Card, EmptyState, Dot, PromptDialog } from "../com
 import { fmtCurrency, fmtDate, fmtMonthLabel, parseDecimal } from "../lib/format";
 import { transactionAffectsBalance } from "../lib/transactions";
 import { getInvestmentSummary } from "../lib/investments";
+import { addMoney, sumMoney } from "../lib/money";
 
 export default function Dashboard({ data, month, profileFilter, profileName, setTab, setModal, setData, showToast }) {
   // Futuramente, o conteúdo de Salmos/reflexão do casal será integrado nesta Visão Geral, sem criar uma nova aba.
   const monthTx = (data.transactions || []).filter((t) => t.date && t.date.startsWith(month) && (profileFilter === "all" ? (t.profileKey === "p1" || t.profileKey === "p2") : t.profileKey === profileFilter));
   const realizedMonthTx = monthTx.filter(transactionAffectsBalance);
-  const income = realizedMonthTx.filter((t) => t.direction === "in").reduce((s, t) => s + Number(t.amount), 0);
-  const expense = realizedMonthTx.filter((t) => t.direction === "out").reduce((s, t) => s + Number(t.amount), 0);
-  const monthNet = income - expense;
+  const income = sumMoney(realizedMonthTx.filter((t) => t.direction === "in").map((t) => t.amount));
+  const expense = sumMoney(realizedMonthTx.filter((t) => t.direction === "out").map((t) => t.amount));
+  const monthNet = sumMoney([income, -expense]);
 
   const initialBalances = { p1: 0, p2: 0, p3: 0, ...(data.initialBalances || {}) };
   const getCumulativeForProfile = (pkey) => {
     const allUp = (data.transactions || []).filter((t) => t.date && t.date <= `${month}-31` && t.profileKey === pkey && transactionAffectsBalance(t));
-    const inc = allUp.filter((t) => t.direction === "in").reduce((s, t) => s + Number(t.amount), 0);
-    const exp = allUp.filter((t) => t.direction === "out").reduce((s, t) => s + Number(t.amount), 0);
-    return (Number(initialBalances[pkey]) || 0) + inc - exp;
+    const inc = sumMoney(allUp.filter((t) => t.direction === "in").map((t) => t.amount));
+    const exp = sumMoney(allUp.filter((t) => t.direction === "out").map((t) => t.amount));
+    return sumMoney([initialBalances[pkey], inc, -exp]);
   };
 
   const realBalance = profileFilter === "all" 
-    ? (data.profiles || []).filter((p) => p.key === "p1" || p.key === "p2").reduce((acc, p) => acc + getCumulativeForProfile(p.key), 0)
+    ? sumMoney((data.profiles || []).filter((p) => p.key === "p1" || p.key === "p2").map((p) => getCumulativeForProfile(p.key)))
     : getCumulativeForProfile(profileFilter);
 
   const [editingBalance, setEditingBalance] = useState(false);
@@ -49,15 +50,15 @@ export default function Dashboard({ data, month, profileFilter, profileName, set
     showToast("Base inicial atualizada com sucesso!");
   };
 
-  const catMap = {}; realizedMonthTx.filter((t) => t.direction === "out").forEach((t) => { catMap[t.category] = (catMap[t.category] || 0) + Number(t.amount); });
+  const catMap = {}; realizedMonthTx.filter((t) => t.direction === "out").forEach((t) => { catMap[t.category] = addMoney(catMap[t.category] || 0, t.amount); });
   const pieData = Object.entries(catMap).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
   const PIE_COLORS = ["#A6432E", "#6B3FCA", "#3B5A73", "#3F7D5C", "#7A7A6F", "#8C5B3F", "#5C4B7A", "#6B7A3F"];
 
   const splitByProfile = (data.profiles || []).filter((p) => p.key === "p1" || p.key === "p2").map((p) => {
     const tx = (data.transactions || []).filter((t) => t.date && t.date.startsWith(month) && t.profileKey === p.key && transactionAffectsBalance(t));
-    return { name: p.name, receitas: tx.filter((t) => t.direction === "in").reduce((s, t) => s + Number(t.amount), 0), despesas: tx.filter((t) => t.direction === "out").reduce((s, t) => s + Number(t.amount), 0) };
+    return { name: p.name, receitas: sumMoney(tx.filter((t) => t.direction === "in").map((t) => t.amount)), despesas: sumMoney(tx.filter((t) => t.direction === "out").map((t) => t.amount)) };
   });
-  const totalIncomeAll = splitByProfile.reduce((s, p) => s + p.receitas, 0); const totalExpenseAll = splitByProfile.reduce((s, p) => s + p.despesas, 0);
+  const totalIncomeAll = sumMoney(splitByProfile.map((p) => p.receitas)); const totalExpenseAll = sumMoney(splitByProfile.map((p) => p.despesas));
 
   const investmentSummary = getInvestmentSummary(data, profileFilter);
   const investmentDistribution = profileFilter === "all"
@@ -75,7 +76,7 @@ export default function Dashboard({ data, month, profileFilter, profileName, set
         })
     : [];
 
-  const bankMap = {}; realizedMonthTx.forEach((t) => { const b = t.bank || "Carteira"; bankMap[b] = (bankMap[b] || 0) + (t.direction === "in" ? Number(t.amount) : -Number(t.amount)); });
+  const bankMap = {}; realizedMonthTx.forEach((t) => { const b = t.bank || "Carteira"; bankMap[b] = addMoney(bankMap[b] || 0, t.direction === "in" ? Number(t.amount) : -Number(t.amount)); });
   const bankRows = Object.entries(bankMap).filter(([_, v]) => v !== 0).sort((a, b) => b[1] - a[1]);
   const recentTx = monthTx.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
 
@@ -103,7 +104,7 @@ export default function Dashboard({ data, month, profileFilter, profileName, set
           </div>
           {bankRows.length > 0 && (
             <Card className="p-6 mb-6">
-              <div className="flex items-center gap-2 mb-4" style={{ color: MUTED }}><Landmark size={18} style={{ color: COUPLE }} /><span className="text-sm font-bold uppercase tracking-wider" style={{ color: INK }}>Bancos e Contas</span></div>
+              <div className="flex items-center gap-2 mb-4" style={{ color: MUTED }}><Landmark size={18} style={{ color: COUPLE }} /><span className="text-sm font-bold uppercase tracking-wider" style={{ color: INK }}>Movimento do mês por conta</span></div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">{bankRows.map(([b, v]) => (<div key={b} className="p-4 rounded-xl border shadow-sm" style={{ backgroundColor: PANEL, borderColor: BORDER_SOFT }}><p className="text-xs font-semibold truncate mb-1" style={{ color: MUTED }}>{b}</p><p className="text-sm font-bold"><Money value={v} tone={v >= 0 ? "income" : "expense"} /></p></div>))}</div>
             </Card>
           )}
@@ -183,7 +184,7 @@ export default function Dashboard({ data, month, profileFilter, profileName, set
           )}
           <div>
             <div className="mb-4 flex items-center justify-between"><p className="text-base font-bold">Últimos Lançamentos</p><button onClick={() => setTab("transactions")} className="text-sm font-bold cursor-pointer hover:opacity-80 transition-opacity" style={{ color: COUPLE }}>Ver todos</button></div>
-            {recentTx.length === 0 ? <Card className="p-8"><EmptyState icon={Receipt} title="Nenhum lançamento" /></Card> : <Card>{recentTx.map((t, i) => (<div key={t.id} className="flex items-center justify-between px-6 py-4 hover:bg-black/5 transition-colors cursor-pointer" onClick={() => setModal({ type: "transaction", item: t })} style={{ borderTop: i > 0 ? `1px solid ${BORDER}` : "none" }}><div><p className="text-sm font-bold mb-1">{t.description}</p><p className="text-xs font-semibold" style={{ color: MUTED }}>{t.category} · {fmtDate(t.date)} · <Dot color={profileColor(data, t.profileKey)} />{profileName(t.profileKey)}</p></div><span className="text-base font-black"><Money value={t.amount} tone={t.direction === "in" ? "income" : "expense"} /></span></div>))}</Card>}
+            {recentTx.length === 0 ? <Card className="p-8"><EmptyState icon={Receipt} title="Nenhum lançamento" /></Card> : <Card>{recentTx.map((t, i) => (<div key={t.id} className="flex items-center justify-between px-6 py-4 hover:bg-black/5 transition-colors cursor-pointer" onClick={() => { if (!t.isCardStatement) setModal({ type: "transaction", item: t }); }} style={{ borderTop: i > 0 ? `1px solid ${BORDER}` : "none" }}><div><p className="text-sm font-bold mb-1">{t.description}</p><p className="text-xs font-semibold" style={{ color: MUTED }}>{t.category} · {fmtDate(t.date)} · <Dot color={profileColor(data, t.profileKey)} />{profileName(t.profileKey)}</p></div><span className="text-base font-black"><Money value={t.amount} tone={t.direction === "in" ? "income" : "expense"} /></span></div>))}</Card>}
           </div>
         </div>
         <div className="lg:col-span-1 flex flex-col gap-6">

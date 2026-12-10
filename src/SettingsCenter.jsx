@@ -3,6 +3,8 @@ import { Plus, Pencil, Trash2, Check, X, Upload, Download } from "lucide-react";
 import { doc, getDoc } from "firebase/firestore";
 import { todayStr } from "./lib/dates";
 import { parseDecimal } from "./lib/format";
+import CardRemoveDialog from "./components/CardRemoveDialog";
+import { cardStatementStartMonth } from "./lib/cards";
 
 const MUTED = "var(--c-muted, #6E6E63)";
 const INK = "var(--c-ink, #1E251D)";
@@ -382,7 +384,8 @@ export default function SettingsTab({
   const addInstitution = (name) => addCatalog("financialInstitutions", name, "global", { kind: "bank" });
 
   const cardsForScope = (data.cards || []).filter((c) => c.profileKey === (targetProfile === "global" ? "p1" : targetProfile));
-  const deleteCard = (id) => setData((prev) => ({ ...prev, cards: (prev.cards || []).filter((c) => c.id !== id), cardPurchases: (prev.cardPurchases || []).filter((p) => p.cardId !== id) }));
+  const [removeCardId, setRemoveCardId] = useState(null);
+  const removeCard = (data.cards || []).find((c) => c.id === removeCardId);
 
   const saveInitialBalance = (profileKey, value) => {
     const num = parseDecimal(value);
@@ -509,13 +512,30 @@ export default function SettingsTab({
               const brand = (data.cardBrands || []).find((b) => b.id === card.brandId);
               const inst = (data.financialInstitutions || []).find((i) => i.id === card.institutionId);
               return <div key={card.id} className="rounded-2xl border p-4 flex items-center gap-3" style={{ borderColor: BORDER }}>
-                <div className="flex-1 min-w-0"><p className="font-bold text-sm">{card.name}</p><p className="text-xs mt-1" style={{ color: MUTED }}>{brand?.name || card.brand || "Sem bandeira"} · {inst?.name || card.institution || "Sem instituição"} · fecha {card.closingDay || 1} · vence {card.dueDay || 10}</p></div>
-                <button className="p-2 rounded-lg hover:bg-black/5" onClick={() => setModal({ type: "card", item: card })}><Pencil size={15} style={{ color: MUTED }} /></button>
-                <button className="p-2 rounded-lg hover:bg-black/5" onClick={() => { if (window.confirm("Excluir este cartão e suas compras parceladas?")) deleteCard(card.id); }}><Trash2 size={15} style={{ color: EXPENSE }} /></button>
+                <div className="flex-1 min-w-0"><p className="font-bold text-sm">{card.name}{card.active === false ? " (arquivado)" : ""}</p><p className="text-xs mt-1" style={{ color: MUTED }}>{brand?.name || card.brand || "Sem bandeira"} · {inst?.name || card.institution || "Sem instituição"} · fecha {card.closingDay || 1} · vence {card.dueDay || 10}</p></div>
+                <button aria-label={`Editar cartão ${card.name}`} className="p-2 rounded-lg hover:bg-black/5" onClick={() => setModal({ type: "card", item: card })}><Pencil size={15} style={{ color: MUTED }} /></button>
+                <button aria-label={`Excluir cartão ${card.name}`} className="p-2 rounded-lg hover:bg-black/5" onClick={() => setRemoveCardId(card.id)}><Trash2 size={15} style={{ color: EXPENSE }} /></button>
               </div>;
             })}
             {!cardsForScope.length && <p className="text-sm" style={{ color: MUTED }}>Nenhum cartão cadastrado.</p>}
           </div>
+        </SettingCard>
+        <SettingCard className="p-6">
+          <p className="text-base font-bold">Faturas automáticas</p>
+          <p className="text-xs mt-1 mb-4" style={{ color: MUTED }}>As faturas dos cartões viram lançamentos a partir do mês escolhido. Antes deste mês, lance as faturas manualmente.</p>
+          <input
+            type="month"
+            aria-label="Mês de início das faturas automáticas"
+            defaultValue={cardStatementStartMonth(data)}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (!/^\d{4}-\d{2}$/.test(value)) return;
+              setData((prev) => ({ ...prev, settings: { ...(prev.settings || {}), cardStatementStartMonth: value } }));
+              showToast("Mês de início das faturas atualizado");
+            }}
+            className="rounded-xl border px-3 py-2 text-sm font-semibold"
+            style={{ borderColor: BORDER }}
+          />
         </SettingCard>
         {catalogPanel("cardBrands", "global", "Bandeiras", "Visa, Mastercard, Elo e outras.", false)}
         {catalogPanel("financialInstitutions", "global", "Instituições emissoras", "Catálogo compartilhado de bancos e instituições.", false)}
@@ -546,6 +566,7 @@ export default function SettingsTab({
       </div>
 
       {contextBody}
+      {removeCard && <CardRemoveDialog card={removeCard} purchaseCount={(data.cardPurchases || []).filter((p) => p.cardId === removeCard.id).length} setData={setData} showToast={showToast} onClose={() => setRemoveCardId(null)} />}
 
       <div className="mt-10 pt-8 border-t-2 border-dashed" style={{ borderColor: BORDER }}>
         <p className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: MUTED }}>Sistema</p>

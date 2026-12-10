@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { inputCls, inputStyle } from "../theme";
 import { Btn, Field, Modal } from "../components/ui";
 import { getProfileCatalog } from "../dataConfig";
+import { parsePositiveMoney, INVALID_AMOUNT_MESSAGE } from "../lib/money";
 
 export default function InvestmentForm({ modal, onClose, data, addItem, updateItem, defaultProfile, showToast }) {
   const editing = modal.item;
@@ -18,8 +19,11 @@ export default function InvestmentForm({ modal, onClose, data, addItem, updateIt
   const save = () => {
     const category = getProfileCatalog(data, "investmentCategoryCatalog", profileKey, true).find((c) => c.id === categoryId);
     const institution = (data.investmentInstitutions || []).find((i) => i.id === institutionId);
-    if (!profileKey || !description.trim() || !investedAmount || !category || !institution) { showToast("Preencha perfil, ativo, categoria, instituição e valor"); return; }
-    const p = { profileKey, description: description.trim(), category: category.name, categoryId: category.id, institution: institution.name, institutionId: institution.id, investedAmount: Number(investedAmount), marketValue: marketValue === "" ? Number(investedAmount) : Number(marketValue) };
+    if (!profileKey || !description.trim() || !category || !institution) { showToast("Preencha perfil, ativo, categoria, instituição e valor"); return; }
+    const invested = parsePositiveMoney(investedAmount);
+    const market = marketValue === "" ? invested : parsePositiveMoney(marketValue, true);
+    if (invested === null || market === null) { showToast(INVALID_AMOUNT_MESSAGE); return; }
+    const p = { profileKey, description: description.trim(), category: category.name, categoryId: category.id, institution: institution.name, institutionId: institution.id, investedAmount: invested, marketValue: market };
     if (editing) updateItem("investments", editing.id, p); else addItem("investments", p);
     showToast("Investimento salvo");
     onClose();
