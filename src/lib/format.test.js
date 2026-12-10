@@ -15,6 +15,13 @@ describe("parseDecimal", () => {
     [" 7 ", 7],
     [12, 12],
     ["-5", -5],
+    ["1.500", 1500],
+    ["1.234.567", 1234567],
+    ["-1.500", -1500],
+    ["0.500", 0.5],
+    ["1.5", 1.5],
+    ["12.50", 12.5],
+    ["1.234.567,89", 1234567.89],
   ])("lê %j como %j", (input, expected) => expect(parseDecimal(input)).toBe(expected));
   it.each([[""], ["abc"], [null]])("devolve null para %j", (input) => expect(parseDecimal(input)).toBeNull());
 });

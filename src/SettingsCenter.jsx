@@ -200,6 +200,7 @@ function AccountsManager({ data, profileKey, onSave, onDelete, onToggle }) {
 
 function ProfileNameInput({ profile, onCommit }) {
   const [text, setText] = useState(profile.name);
+  useEffect(() => { setText(profile.name); }, [profile.name]);
   const commit = () => {
     const name = text.trim();
     if (!name || name === profile.name) { setText(profile.name); return; }

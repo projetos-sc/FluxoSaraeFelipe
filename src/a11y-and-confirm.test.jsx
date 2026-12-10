@@ -37,6 +37,21 @@ describe("Ajustes: nome do perfil", () => {
   });
 });
 
+describe("Ajustes: nome do perfil acompanha mudança vinda de outro aparelho", () => {
+  it("focar e sair do campo não desfaz a renomeação do parceiro", () => {
+    const f = { setData: vi.fn(), showToast: vi.fn(), setModal: vi.fn(), setSavedPin: vi.fn() };
+    const props = { skipNextSave: { current: false }, savedPin: "", db: null, appId: "x", contextTab: "dashboard", profileFilter: "p1", migrateData, ...f };
+    const data = sampleData();
+    const { rerender } = render(<SettingsTab data={data} {...props} />);
+    const renamed = { ...data, profiles: data.profiles.map((p) => (p.key === "p1" ? { ...p, name: "Fe" } : p)) };
+    rerender(<SettingsTab data={renamed} {...props} />);
+    const input = screen.getByDisplayValue("Fe");
+    fireEvent.focus(input);
+    fireEvent.blur(input);
+    expect(f.setData).not.toHaveBeenCalled();
+  });
+});
+
 describe("Excluir meta pede confirmação", () => {
   it("cancelar não apaga; confirmar apaga", () => {
     const data = sampleData();
