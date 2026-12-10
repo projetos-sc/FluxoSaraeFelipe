@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// Acesso restrito às duas contas Google autorizadas (Felipe e Sara).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function autorizado() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'falcaoguitarcrt@gmail.com',
+          'vernillesara@gmail.com'
+        ];
+    }
+
+    // Dados atuais e legados (artifacts/{appId}/public/data/finances/...)
+    match /artifacts/{appId}/{caminho=**} {
+      allow read, write: if autorizado();
+    }
+
+    // Todo o resto é negado.
+    match /{outros=**} {
+      allow read, write: if false;
+    }
+  }
+}
