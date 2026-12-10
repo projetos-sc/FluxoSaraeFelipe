@@ -1,71 +1,27 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
-import {
-  LayoutDashboard, Receipt, CreditCard, TrendingUp,
-  Settings, Plus, Trash2, Pencil, X, ChevronLeft, ChevronRight,
-  ArrowUpCircle, ArrowDownCircle, Check, Download, Upload, Wallet, AlertCircle,
-  Landmark, Scale, Zap, Sun, Moon, Search, Copy, 
-  ArrowDownToLine, ArrowUpFromLine, LineChart as LineChartIcon, Lock, KeyRound, ShieldCheck
-} from "lucide-react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { LayoutDashboard, Receipt, CreditCard, TrendingUp, Settings, Plus, ChevronLeft, ChevronRight, ArrowUpCircle, ArrowDownCircle, Check, Wallet, Sun, Moon } from "lucide-react";
 import SettingsTab from "./SettingsCenter";
+import PinLockScreen from "./screens/PinLockScreen";
+import ModalRouter from "./forms/ModalRouter";
 import Dashboard from "./screens/Dashboard";
 import TransactionsTab from "./screens/TransactionsTab";
 import CardsTab from "./screens/CardsTab";
 import InvestmentsTab from "./screens/InvestmentsTab";
-import { ALERT_BORDER, BORDER, BORDER_SOFT, CARD_BLUE, COUPLE, EXPENSE, EXPENSE_BG, INCOME, INCOME_BG, INK, MUTED, MUTED_PANEL, PANEL, PANEL_TINT, PAPER, PAPER_TINT, SURFACE, SURFACE_TINT, THEMES, inputCls, inputStyle, profileColor } from "./theme";
-import { Money, SectionTitle, Card, Btn, Field, Modal, ConfirmDialog, EmptyState, ProfileBadge, Dot } from "./components/ui";
-import { todayStr, currentMonthStr, addMonths } from "./lib/dates";
-import { fmtCurrency, fmtDate, fmtMonthLabel } from "./lib/format";
-import { DEFAULT_STATE, migrateData, getProfileCatalog, getAccountsForProfile } from "./dataConfig";
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line } from "recharts";
+import { BORDER, BORDER_SOFT, CARD_BLUE, COUPLE, EXPENSE, INCOME, INK, MUTED, PANEL_TINT, PAPER, PAPER_TINT, SURFACE, THEMES, profileColor } from "./theme";
+import { ProfileBadge } from "./components/ui";
+import { currentMonthStr, addMonths } from "./lib/dates";
+import { fmtMonthLabel } from "./lib/format";
+import { DEFAULT_STATE, migrateData } from "./dataConfig";
 import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
 import { doc, setDoc, onSnapshot, getDoc } from 'firebase/firestore';
-import { transactionStatusInfo, transactionAffectsBalance } from "./lib/transactions";
-import { getInvestmentSummary } from "./lib/investments";
 import { LOCAL_GOOD_BACKUP_KEY, LOCAL_PREVIOUS_BACKUP_KEY, clonePersistedData, hasMeaningfulUserData, readLocalBackup, writeLocalBackup } from "./lib/localBackup";
 import { auth, db, appId, LEGACY_APP_IDS } from "./lib/firebase";
-import { loadTheme, saveTheme, loadPin, savePin } from "./lib/prefs";
-import { statementMonthForInstallment, installmentsForCardMonth } from "./lib/cards";
+import { loadTheme, saveTheme, loadPin } from "./lib/prefs";
 
 
 const FONT_LINK_ID = "fluxo-casal-fonts";
-const STORAGE_KEY = "fluxo-casal-v4";
-
-function saraProfileKey(data) {
-  if (!data || !data.profiles) return "p2";
-  const byName = data.profiles.find((p) => p.name.trim().toLowerCase() === "sara");
-  return (byName || data.profiles[1] || data.profiles[0])?.key;
-}
 
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
-
-function PinLockScreen({ onUnlock, savedPin, setSavedPin, theme, toggleTheme }) {
-  const [enteredPin, setEnteredPin] = useState(""); const [error, setError] = useState(false);
-  const [isSettingUp, setIsSettingUp] = useState(false); const [confirmPin, setConfirmPin] = useState("");
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (isSettingUp) {
-      if (!confirmPin) { if (enteredPin.length < 4) { setError(true); return; } setConfirmPin(enteredPin); setEnteredPin(""); setError(false); }
-      else { if (enteredPin === confirmPin) { savePin(enteredPin).then(() => { setSavedPin(enteredPin); onUnlock(); }); } else { setError(true); setEnteredPin(""); setConfirmPin(""); } }
-    } else { if (enteredPin === (savedPin || "0403")) { onUnlock(); } else { setError(true); setEnteredPin(""); } }
-  };
-  return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center p-6 transition-colors duration-300 relative overflow-hidden" style={{ ...THEMES[theme], backgroundColor: PAPER_TINT, color: INK, fontFamily: "'Inter', sans-serif" }}>
-      <div className="absolute top-6 right-6 z-20"><button onClick={toggleTheme} className="w-12 h-12 rounded-full flex items-center justify-center border shrink-0 bg-transparent cursor-pointer hover:scale-105 transition-all shadow-md" style={{ borderColor: BORDER_SOFT, color: MUTED, backgroundColor: SURFACE }}>{theme === "light" ? <Moon size={22} /> : <Sun size={22} />}</button></div>
-      <div className="w-full max-w-md p-8 sm:p-10 rounded-3xl shadow-2xl border backdrop-blur-xl flex flex-col items-center animate-in zoom-in-95 duration-500 z-10" style={{ backgroundColor: SURFACE_TINT, borderColor: BORDER }}>
-        <div className="w-20 h-20 rounded-3xl flex items-center justify-center mb-6 shadow-xl text-white animate-bounce-subtle" style={{ background: "var(--c-couple-grad)" }}><ShieldCheck size={40} /></div>
-        <span className="text-xs font-black uppercase tracking-widest px-3 py-1 rounded-full mb-2" style={{ backgroundColor: `${COUPLE}15`, color: COUPLE }}>Segurança Profissional</span>
-        <h1 style={{ fontFamily: "'Source Serif 4', serif" }} className="text-3xl font-black mb-2 text-center">{isSettingUp ? (confirmPin ? "Confirme o novo PIN" : "Criar novo PIN") : "Fluxo do Casal"}</h1>
-        <p className="text-xs text-center mb-8 font-medium leading-relaxed max-w-xs" style={{ color: MUTED }}>{isSettingUp ? (confirmPin ? "Digite o PIN novamente para confirmar a alteração." : "Digite uma nova senha numérica de 4 dígitos.") : "Insira seu PIN de segurança para acessar o painel financeiro compartilhado (Padrão: 0403)."}</p>
-        <form onSubmit={handleSubmit} className="w-full flex flex-col items-center gap-5">
-          <input type="password" inputMode="numeric" pattern="[0-9]*" maxLength={6} autoFocus className={`w-full text-center text-4xl font-black tracking-[0.5em] py-4 rounded-2xl border-2 transition-all shadow-inner focus:outline-none ${error ? "border-red-500 bg-red-50 text-red-500 animate-shake" : ""}`} style={{ borderColor: error ? "#EF4444" : COUPLE, backgroundColor: SURFACE, color: INK }} value={enteredPin} onChange={(e) => { setEnteredPin(e.target.value.replace(/\D/g, "")); setError(false); }} placeholder="••••" />
-          {error && <p className="text-xs font-bold text-red-500 text-center animate-pulse">PIN incorreto. Tente novamente.</p>}
-          <Btn type="submit" variant="couple" className="w-full justify-center py-4 text-base font-bold shadow-xl tracking-wide">DESBLOQUEAR PAINEL</Btn>
-        </form>
-        {!isSettingUp && <button onClick={() => { setIsSettingUp(true); setEnteredPin(""); setError(false); setConfirmPin(""); }} className="text-xs underline font-semibold mt-6 cursor-pointer hover:opacity-80 transition-opacity" style={{ color: MUTED }}>Alterar PIN de segurança</button>}
-      </div>
-    </div>
-  );
-}
 
 function GlobalFAB({ setModal, isDesktop, isOtherProfile = false }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -118,11 +74,6 @@ export default function App() {
   const saveTimer = useRef(null);
   const hasHydratedFromServer = useRef(false);
   const lastPersistedDataRef = useRef(null);
-
-  useEffect(() => {
-    if (tab === "budgets" || tab === "psalms") setTab("dashboard");
-    if (tab === "bills") setTab("transactions");
-  }, [tab]);
 
 
   useEffect(() => { loadPin().then((p) => { setSavedPin(p || "0403"); }); }, []);
@@ -334,21 +285,6 @@ export default function App() {
   const addItem = useCallback((key, item) => { setData((prev) => ({ ...prev, [key]: [...(prev[key] || []), { id: uid(), ...item }] })); }, []);
   const updateItem = useCallback((key, id, patch) => { setData((prev) => ({ ...prev, [key]: (prev[key] || []).map((it) => (it.id === id ? { ...it, ...patch } : it)) })); }, []);
   const removeItem = useCallback((key, id) => { setData((prev) => ({ ...prev, [key]: (prev[key] || []).filter((it) => it.id !== id) })); }, []);
-  const addCategory = useCallback((direction, name) => {
-    if (!name || !name.trim()) return;
-    setData((prev) => {
-      const listKey = direction === "in" ? "incomeCategories" : "expenseCategories";
-      if ((prev[listKey] || []).some((c) => c.toLowerCase() === name.trim().toLowerCase())) return prev;
-      return { ...prev, [listKey]: [...(prev[listKey] || []), name.trim()] };
-    });
-  }, []);
-  const addBank = useCallback((name) => {
-    if (!name || !name.trim()) return;
-    setData((prev) => {
-      if ((prev.banks || []).some((b) => b.toLowerCase() === name.trim().toLowerCase())) return prev;
-      return { ...prev, banks: [...(prev.banks || []), name.trim()] };
-    });
-  }, []);
 
   if (!ready || !data || !data.profiles) {
     return (
@@ -509,7 +445,7 @@ export default function App() {
     <div ref={containerRef} className="w-full relative bg-black/5">
       {isDesktop ? desktopView : mobileView}
       {toast && <div className="fixed bottom-24 lg:bottom-12 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-2xl text-sm font-bold text-white shadow-2xl animate-in slide-in-from-bottom-4 flex items-center gap-2.5" style={{ backgroundColor: INK, border: `1px solid ${BORDER_SOFT}` }}><Check size={18} style={{ color: INCOME }} />{toast}</div>}
-      {modal && <ModalRouter modal={modal} onClose={() => setModal(null)} data={data} setData={setData} addItem={addItem} updateItem={updateItem} removeItem={removeItem} addCategory={addCategory} addBank={addBank} month={month} profileFilter={profileFilter} showToast={showToast} />}
+      {modal && <ModalRouter modal={modal} onClose={() => setModal(null)} data={data} setData={setData} addItem={addItem} updateItem={updateItem} removeItem={removeItem} month={month} profileFilter={profileFilter} showToast={showToast} />}
     </div>
   );
 }
@@ -522,210 +458,3 @@ function NavBtn({ n, active, onClick, accentColor }) {
   );
 }
 
-function ModalRouter({ modal, onClose, data, setData, addItem, updateItem, removeItem, addCategory, addBank, month, profileFilter, showToast }) {
-  const defaultProfile = profileFilter !== "all" ? profileFilter : undefined;
-  if (modal.type === "transaction") return <TransactionForm modal={modal} onClose={onClose} data={data} addItem={addItem} updateItem={updateItem} addBank={addBank} month={month} defaultProfile={defaultProfile} showToast={showToast} />;
-  if (modal.type === "card") return <CardForm modal={modal} onClose={onClose} data={data} addItem={addItem} updateItem={updateItem} defaultProfile={defaultProfile} showToast={showToast} />;
-  if (modal.type === "cardPurchase") return <CardPurchaseForm modal={modal} onClose={onClose} data={data} addItem={addItem} updateItem={updateItem} defaultProfile={defaultProfile} showToast={showToast} month={month} />;
-  if (modal.type === "investment") return <InvestmentForm modal={modal} onClose={onClose} data={data} addItem={addItem} updateItem={updateItem} defaultProfile={profileFilter !== "all" ? profileFilter : undefined} showToast={showToast} />;
-  if (modal.type === "goal") return <GoalForm modal={modal} onClose={onClose} data={data} addItem={addItem} updateItem={updateItem} defaultProfile={defaultProfile} showToast={showToast} />;
-  if (modal.type === "goalAdjust") return <GoalAdjustForm modal={modal} onClose={onClose} updateItem={updateItem} showToast={showToast} />;
-  return null;
-}
-
-function TransactionForm({ modal, onClose, data, addItem, updateItem, month, defaultProfile, showToast }) {
-  const editing = modal.item;
-  const [direction, setDirection] = useState(editing?.direction || modal.direction || "out");
-  const [profileKey, setProfileKey] = useState(editing?.profileKey || defaultProfile || "");
-  const [date, setDate] = useState(editing?.date || (month === currentMonthStr() ? todayStr() : month + "-01"));
-  const [description, setDescription] = useState(editing?.description || "");
-  const [amount, setAmount] = useState(editing?.amount ?? "");
-  const [status, setStatus] = useState(editing ? (editing.status || (direction === "in" ? "received" : "paid")) : "pending");
-
-  const catKey = direction === "in" ? "incomeCategoryCatalog" : "expenseCategoryCatalog";
-  const activeCats = getProfileCatalog(data, catKey, profileKey);
-  const editingCat = editing?.categoryId ? getProfileCatalog(data, catKey, profileKey, true).find((c) => c.id === editing.categoryId) : null;
-  const cats = editingCat && !activeCats.some((c) => c.id === editingCat.id) ? [editingCat, ...activeCats] : activeCats;
-  const [categoryId, setCategoryId] = useState(editing?.categoryId || cats[0]?.id || "");
-
-  const accounts = getAccountsForProfile(data, profileKey);
-  const editingAccount = editing?.accountId ? getAccountsForProfile(data, profileKey, true).find((a) => a.id === editing.accountId) : null;
-  const accountOptions = editingAccount && !accounts.some((a) => a.id === editingAccount.id) ? [editingAccount, ...accounts] : accounts;
-  const [accountId, setAccountId] = useState(editing?.accountId || accountOptions[0]?.id || "");
-
-  useEffect(() => {
-    const list = getProfileCatalog(data, catKey, profileKey);
-    setCategoryId((current) => list.some((c) => c.id === current) ? current : (list[0]?.id || ""));
-  }, [direction, profileKey, data, catKey]);
-
-  useEffect(() => {
-    const list = getAccountsForProfile(data, profileKey);
-    setAccountId((current) => list.some((a) => a.id === current) ? current : (list[0]?.id || ""));
-  }, [profileKey, data]);
-
-  const save = () => {
-    if (!profileKey || !description.trim() || !amount || !categoryId || !accountId) {
-      showToast("Preencha perfil, categoria e conta");
-      return;
-    }
-    const cat = getProfileCatalog(data, catKey, profileKey, true).find((c) => c.id === categoryId);
-    const account = getAccountsForProfile(data, profileKey, true).find((a) => a.id === accountId);
-    if (!cat || !account) return;
-    const institution = account.institutionId ? (data.financialInstitutions || []).find((i) => i.id === account.institutionId) : null;
-    const bank = account.type === "wallet" ? "Carteira" : (institution?.name || "Instituição");
-    const p = { profileKey, date, description: description.trim(), category: cat.name, categoryId: cat.id, accountId: account.id, bank, direction, amount: Number(amount), status };
-    if (editing) updateItem("transactions", editing.id, p); else addItem("transactions", p);
-    showToast("Lançamento salvo");
-    onClose();
-  };
-
-  return (
-    <Modal title={editing ? "Editar Lançamento" : "Novo Lançamento"} onClose={onClose}>
-      <div className="flex gap-2 mb-4">
-        <button onClick={() => { setDirection("in"); setStatus(editing?.status === "pending" ? "pending" : "received"); }} className="flex-1 py-2 rounded-xl text-xs font-bold text-white" style={{ backgroundColor: direction === "in" ? INCOME : MUTED }}>Receita</button>
-        <button onClick={() => { setDirection("out"); setStatus(editing?.status === "pending" ? "pending" : "paid"); }} className="flex-1 py-2 rounded-xl text-xs font-bold text-white" style={{ backgroundColor: direction === "out" ? EXPENSE : MUTED }}>Despesa</button>
-      </div>
-      <Field label="Quem"><select className={inputCls} style={inputStyle} value={profileKey} onChange={(e) => setProfileKey(e.target.value)}><option value="">Selecione o perfil...</option>{(data.profiles || []).map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}</select></Field>
-      <Field label="Descrição"><input className={inputCls} style={inputStyle} value={description} onChange={(e) => setDescription(e.target.value)} autoFocus /></Field>
-      <div className="grid grid-cols-2 gap-4"><Field label="Valor"><input type="number" step="0.01" className={inputCls} style={inputStyle} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field><Field label="Data"><input type="date" className={inputCls} style={inputStyle} value={date} onChange={(e) => setDate(e.target.value)} /></Field></div>
-      <Field label="Categoria"><select className={inputCls} style={inputStyle} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>{!cats.length && <option value="">Nenhuma categoria cadastrada</option>}{cats.map((c) => <option key={c.id} value={c.id}>{c.name}{c.active === false ? " (desativada)" : ""}</option>)}</select></Field>
-      <Field label={direction === "in" ? "Situação do recebimento" : "Situação da despesa"}><select className={inputCls} style={inputStyle} value={status} onChange={(e) => setStatus(e.target.value)}>{direction === "in" ? <><option value="pending">Pendente</option><option value="received">Recebido</option></> : <><option value="pending">Pendente</option><option value="paid">Paga</option></>}</select></Field>
-      <Field label="Conta"><select className={inputCls} style={inputStyle} value={accountId} onChange={(e) => setAccountId(e.target.value)}>{!accountOptions.length && <option value="">Nenhuma conta cadastrada</option>}{accountOptions.map((a) => { const inst = a.institutionId ? (data.financialInstitutions || []).find((i) => i.id === a.institutionId) : null; return <option key={a.id} value={a.id}>{a.accountName}{a.type === "wallet" ? " · Carteira" : " · " + (inst?.name || "Instituição")}</option>; })}</select></Field>
-      <Btn variant="couple" className="w-full justify-center mt-2 py-3" onClick={save}>Salvar</Btn>
-    </Modal>
-  );
-}
-function CardForm({ modal, onClose, data, addItem, updateItem, defaultProfile, showToast }) {
-  const editing = modal.item;
-  const [profileKey, setProfileKey] = useState(editing?.profileKey || defaultProfile || "");
-  const [name, setName] = useState(editing?.name || "");
-  const brands = (data.cardBrands || []).filter((b) => b.active !== false);
-  const institutions = (data.financialInstitutions || []).filter((i) => i.active !== false).sort((a, b) => a.name.localeCompare(b.name));
-  const [brandId, setBrandId] = useState(editing?.brandId || brands[0]?.id || "");
-  const [institutionId, setInstitutionId] = useState(editing?.institutionId || "");
-  const [closingDay, setClosingDay] = useState(editing?.closingDay || 1);
-  const [dueDay, setDueDay] = useState(editing?.dueDay || 10);
-  const [color, setColor] = useState(editing?.color || COUPLE);
-  const editingBrand = editing?.brandId ? (data.cardBrands || []).find((b) => b.id === editing.brandId) : null;
-  const brandOptions = editingBrand && !brands.some((b) => b.id === editingBrand.id) ? [editingBrand, ...brands] : brands;
-  const save = () => {
-    const brand = (data.cardBrands || []).find((b) => b.id === brandId);
-    const institution = (data.financialInstitutions || []).find((i) => i.id === institutionId);
-    if (!profileKey || !name.trim() || !brand) { showToast("Preencha perfil, nome e bandeira"); return; }
-    const p = { profileKey, name: name.trim(), brand: brand.name, brandId: brand.id, institutionId: institution?.id || null, institution: institution?.name || "", closingDay: Number(closingDay), dueDay: Number(dueDay), color, active: true };
-    if (editing) updateItem("cards", editing.id, p); else addItem("cards", p);
-    showToast("Cartão salvo");
-    onClose();
-  };
-  return (
-    <Modal title={editing ? "Editar Cartão" : "Novo Cartão"} onClose={onClose}>
-      <Field label="Perfil responsável"><select className={inputCls} style={inputStyle} value={profileKey} onChange={(e) => setProfileKey(e.target.value)}><option value="">Selecione o perfil...</option>{(data.profiles || []).filter((p) => p.key === "p1" || p.key === "p2").map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}</select></Field>
-      <Field label="Nome do Cartão"><input className={inputCls} style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
-      <Field label="Bandeira"><select className={inputCls} style={inputStyle} value={brandId} onChange={(e) => setBrandId(e.target.value)}>{brandOptions.map((b) => <option key={b.id} value={b.id}>{b.name}{b.active === false ? " (desativada)" : ""}</option>)}</select></Field>
-      <Field label="Instituição emissora"><select className={inputCls} style={inputStyle} value={institutionId} onChange={(e) => setInstitutionId(e.target.value)}><option value="">Sem instituição definida</option>{institutions.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></Field>
-      <div className="grid grid-cols-2 gap-4"><Field label="Dia de fechamento"><input type="number" min="1" max="31" className={inputCls} style={inputStyle} value={closingDay} onChange={(e) => setClosingDay(e.target.value)} /></Field><Field label="Dia de vencimento"><input type="number" min="1" max="31" className={inputCls} style={inputStyle} value={dueDay} onChange={(e) => setDueDay(e.target.value)} /></Field></div>
-      <Field label="Cor do Cartão"><div className="flex items-center gap-3 mt-2">{["#6B3FCA","#1D5FE0","#3B5A73","#3F7D5C","#A6432E","#9B1FC7","#E2A03F","#4C8DFF"].map((c) => <button key={c} type="button" onClick={() => setColor(c)} className={"w-8 h-8 rounded-full border-2 transition-all cursor-pointer " + (color === c ? "scale-110 shadow-md ring-2 ring-offset-2" : "opacity-70")} style={{ backgroundColor: c, borderColor: color === c ? INK : "transparent" }} />)}</div></Field>
-      <Btn variant="couple" className="w-full justify-center mt-2 py-3" onClick={save}>Salvar Cartão</Btn>
-    </Modal>
-  );
-}
-function CardPurchaseForm({ modal, onClose, data, addItem, updateItem, defaultProfile, showToast, month }) {
-  const editing = modal.item;
-  const allowedProfiles = defaultProfile ? [defaultProfile] : ["p1", "p2"];
-  const availableCards = (data.cards || []).filter((c) => c.active !== false && allowedProfiles.includes(c.profileKey));
-  const [cardId, setCardId] = useState(editing?.cardId || modal.cardId || availableCards[0]?.id || "");
-  const selectedInitialCard = availableCards.find((c) => c.id === cardId) || (data.cards || []).find((c) => c.id === cardId);
-  const selectedProfileKey = selectedInitialCard?.profileKey || defaultProfile || "";
-  const [description, setDescription] = useState(editing?.description || "");
-  const [totalAmount, setTotalAmount] = useState(editing?.totalAmount ?? "");
-  const [installments, setInstallments] = useState(editing?.installments ?? 1);
-  const [categoryId, setCategoryId] = useState(editing?.categoryId || "");
-  const categories = getProfileCatalog(data, "expenseCategoryCatalog", selectedProfileKey);
-  useEffect(() => { if (!categoryId && categories[0]) setCategoryId(categories[0].id); }, [categoryId, categories]);
-  const save = () => {
-    const card = (data.cards || []).find((c) => c.id === cardId);
-    const profileKey = card?.profileKey || selectedProfileKey;
-    const category = getProfileCatalog(data, "expenseCategoryCatalog", profileKey, true).find((c) => c.id === categoryId);
-    if (!card || !profileKey || !description.trim() || !totalAmount || !category) { showToast("Preencha cartão, descrição, categoria e valor"); return; }
-    const p = { cardId: card.id, profileKey, description: description.trim(), category: category.name, categoryId: category.id, purchaseDate: month + "-01", totalAmount: Number(totalAmount), installments: Math.max(1, Number(installments) || 1) };
-    if (editing) updateItem("cardPurchases", editing.id, p); else addItem("cardPurchases", p);
-    showToast("Compra lançada");
-    onClose();
-  };
-  return (
-    <Modal title="Compra no Cartão" onClose={onClose}>
-      <Field label="Cartão"><select className={inputCls} style={inputStyle} value={cardId} onChange={(e) => { setCardId(e.target.value); setCategoryId(""); }}>{!availableCards.length && <option value="">Nenhum cartão disponível</option>}{availableCards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-      <Field label="Categoria"><select className={inputCls} style={inputStyle} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>{!categories.length && <option value="">Nenhuma categoria</option>}{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-      <Field label="Descrição"><input className={inputCls} style={inputStyle} value={description} onChange={(e) => setDescription(e.target.value)} autoFocus /></Field>
-      <div className="grid grid-cols-2 gap-4"><Field label="Valor Total (R$)"><input type="number" step="0.01" className={inputCls} style={inputStyle} value={totalAmount} onChange={(e) => setTotalAmount(e.target.value)} /></Field><Field label="Parcelas"><input type="number" min="1" className={inputCls} style={inputStyle} value={installments} onChange={(e) => setInstallments(e.target.value)} /></Field></div>
-      <Btn variant="couple" className="w-full justify-center mt-2 py-3" onClick={save}>Lançar na Fatura</Btn>
-    </Modal>
-  );
-}
-function InvestmentForm({ modal, onClose, data, addItem, updateItem, defaultProfile, showToast }) {
-  const editing = modal.item;
-  const [profileKey, setProfileKey] = useState(editing?.profileKey || defaultProfile || "");
-  const [description, setDescription] = useState(editing?.description || "");
-  const categories = getProfileCatalog(data, "investmentCategoryCatalog", profileKey);
-  const institutions = (data.investmentInstitutions || []).filter((i) => i.active !== false).sort((a, b) => a.name.localeCompare(b.name));
-  const [categoryId, setCategoryId] = useState(editing?.categoryId || categories[0]?.id || "");
-  const [institutionId, setInstitutionId] = useState(editing?.institutionId || institutions[0]?.id || "");
-  const [investedAmount, setInvestedAmount] = useState(editing?.investedAmount ?? "");
-  const [marketValue, setMarketValue] = useState(editing?.marketValue ?? "");
-  useEffect(() => { const list = getProfileCatalog(data, "investmentCategoryCatalog", profileKey); setCategoryId((c) => list.some((x) => x.id === c) ? c : (list[0]?.id || "")); }, [profileKey, data]);
-  useEffect(() => { const list = (data.investmentInstitutions || []).filter((i) => i.active !== false); setInstitutionId((i) => list.some((x) => x.id === i) ? i : (list[0]?.id || "")); }, [data.investmentInstitutions]);
-  const save = () => {
-    const category = getProfileCatalog(data, "investmentCategoryCatalog", profileKey, true).find((c) => c.id === categoryId);
-    const institution = (data.investmentInstitutions || []).find((i) => i.id === institutionId);
-    if (!profileKey || !description.trim() || !investedAmount || !category || !institution) { showToast("Preencha perfil, ativo, categoria, instituição e valor"); return; }
-    const p = { profileKey, description: description.trim(), category: category.name, categoryId: category.id, institution: institution.name, institutionId: institution.id, investedAmount: Number(investedAmount), marketValue: marketValue === "" ? Number(investedAmount) : Number(marketValue) };
-    if (editing) updateItem("investments", editing.id, p); else addItem("investments", p);
-    showToast("Investimento salvo");
-    onClose();
-  };
-  return (
-    <Modal title={editing ? "Editar Investimento" : "Novo Investimento"} onClose={onClose}>
-      <Field label="Perfil responsável"><select className={inputCls} style={inputStyle} value={profileKey} onChange={(e) => setProfileKey(e.target.value)}><option value="">Selecione o perfil...</option>{(data.profiles || []).filter((p) => p.key === "p1" || p.key === "p2").map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}</select></Field>
-      <Field label="Nome do Ativo"><input className={inputCls} style={inputStyle} value={description} onChange={(e) => setDescription(e.target.value)} autoFocus /></Field>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4"><Field label="Categoria"><select className={inputCls} style={inputStyle} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field><Field label="Instituição"><select className={inputCls} style={inputStyle} value={institutionId} onChange={(e) => setInstitutionId(e.target.value)}>{institutions.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></Field></div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4"><Field label="Valor Investido (R$)"><input type="number" step="0.01" className={inputCls} style={inputStyle} value={investedAmount} onChange={(e) => setInvestedAmount(e.target.value)} /></Field><Field label="Valor Atual (R$)"><input type="number" step="0.01" className={inputCls} style={inputStyle} value={marketValue} onChange={(e) => setMarketValue(e.target.value)} /></Field></div>
-      <Btn variant="couple" className="w-full justify-center mt-2 py-3" onClick={save}>Salvar</Btn>
-    </Modal>
-  );
-}
-function GoalForm({ modal, onClose, data, addItem, updateItem, defaultProfile, showToast }) {
-  const editing = modal.item;
-  const [profileKey, setProfileKey] = useState(editing?.profileKey || defaultProfile || "");
-  const [name, setName] = useState(editing?.name || "");
-  const categories = getProfileCatalog(data, "goalCategoryCatalog", profileKey);
-  const [categoryId, setCategoryId] = useState(editing?.categoryId || categories[0]?.id || "");
-  const [targetAmount, setTargetAmount] = useState(editing?.targetAmount ?? "");
-  useEffect(() => { const list = getProfileCatalog(data, "goalCategoryCatalog", profileKey); setCategoryId((c) => list.some((x) => x.id === c) ? c : (list[0]?.id || "")); }, [profileKey, data]);
-  const save = () => {
-    const category = getProfileCatalog(data, "goalCategoryCatalog", profileKey, true).find((c) => c.id === categoryId);
-    if (!profileKey || !name.trim() || !targetAmount || !category) { showToast("Preencha perfil, nome, categoria e valor alvo"); return; }
-    const p = { profileKey, name: name.trim(), category: category.name, categoryId: category.id, targetAmount: Number(targetAmount), currentAmount: editing?.currentAmount || 0 };
-    if (editing) updateItem("goals", editing.id, p); else addItem("goals", p);
-    showToast("Objetivo salvo");
-    onClose();
-  };
-  return (
-    <Modal title={editing ? "Editar Objetivo" : "Novo Objetivo"} onClose={onClose}>
-      <Field label="Perfil responsável"><select className={inputCls} style={inputStyle} value={profileKey} onChange={(e) => setProfileKey(e.target.value)}><option value="">Selecione o perfil...</option>{(data.profiles || []).filter((p) => p.key === "p1" || p.key === "p2").map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}</select></Field>
-      <Field label="Nome / Motivo"><input className={inputCls} style={inputStyle} value={name} onChange={(e) => setName(e.target.value)} autoFocus /></Field>
-      <Field label="Categoria"><select className={inputCls} style={inputStyle} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-      <Field label="Valor Alvo (R$)"><input type="number" step="0.01" className={inputCls} style={inputStyle} value={targetAmount} onChange={(e) => setTargetAmount(e.target.value)} /></Field>
-      <Btn variant="couple" className="w-full justify-center mt-2 py-3" onClick={save}>Salvar</Btn>
-    </Modal>
-  );
-}
-function GoalAdjustForm({ modal, onClose, updateItem, showToast }) {
-  const [val, setVal] = useState(""); const goal = modal.item; const dir = modal.direction;
-  const save = () => { const num = Number(val); if (!num) return; updateItem("goals", goal.id, { currentAmount: Math.max(0, goal.currentAmount + (dir === "add" ? num : -num)) }); showToast("Atualizado"); onClose(); };
-  return (
-    <Modal title={dir === "add" ? `Guardar em ${goal.name}` : `Retirar de ${goal.name}`} onClose={onClose}>
-      <Field label="Valor (R$)"><input type="number" step="0.01" className={inputCls} style={inputStyle} value={val} onChange={(e) => setVal(e.target.value)} autoFocus /></Field>
-      <Btn variant="couple" className="w-full justify-center mt-2 py-3" onClick={save}>Confirmar Movimentação</Btn>
-    </Modal>
-  );
-}

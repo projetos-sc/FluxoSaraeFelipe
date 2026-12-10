@@ -71,9 +71,7 @@ export const DEFAULT_STATE = {
     { id: "goal_gift", name: "Presente", active: true, order: 5, profileKey: null },
     { id: "goal_other", name: "Outros", active: true, order: 6, profileKey: null }
   ],
-  budgetLimits: {},
   transactions: [],
-  bills: [],
   cards: [],
   cardPurchases: [],
   investments: [],
