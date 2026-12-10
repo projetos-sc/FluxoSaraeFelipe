@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Plus, Pencil, Trash2, Check, X, Upload, Download } from "lucide-react";
 import { doc, getDoc } from "firebase/firestore";
+import { todayStr } from "./lib/dates";
+import { parseDecimal } from "./lib/format";
 
 const MUTED = "var(--c-muted, #6E6E63)";
 const INK = "var(--c-ink, #1E251D)";
@@ -196,6 +198,27 @@ function AccountsManager({ data, profileKey, onSave, onDelete, onToggle }) {
   );
 }
 
+function ProfileNameInput({ profile, onCommit }) {
+  const [text, setText] = useState(profile.name);
+  useEffect(() => { setText(profile.name); }, [profile.name]);
+  const commit = () => {
+    const name = text.trim();
+    if (!name || name === profile.name) { setText(profile.name); return; }
+    onCommit(name);
+  };
+  return <input className={inputCls} style={inputStyle} value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />;
+}
+
+function InitialBalanceField({ profile, value, onSave }) {
+  const [text, setText] = useState(String(value));
+  return (
+    <>
+      <input aria-label={"Saldo inicial de " + profile.name} className={inputCls} style={inputStyle} value={text} inputMode="decimal" onChange={(e) => setText(e.target.value)} />
+      <button className="mt-3 w-full rounded-xl py-2.5 text-sm font-bold text-white" style={{ background: "var(--c-couple-grad)" }} onClick={() => onSave(profile.key, text)}>Salvar base</button>
+    </>
+  );
+}
+
 export default function SettingsTab({
   data,
   setData,
@@ -362,8 +385,8 @@ export default function SettingsTab({
   const deleteCard = (id) => setData((prev) => ({ ...prev, cards: (prev.cards || []).filter((c) => c.id !== id), cardPurchases: (prev.cardPurchases || []).filter((p) => p.cardId !== id) }));
 
   const saveInitialBalance = (profileKey, value) => {
-    const num = Number(String(value).replace(",", "."));
-    if (!Number.isFinite(num)) return showToast("Saldo inválido");
+    const num = parseDecimal(value);
+    if (num === null) return showToast("Saldo inválido");
     if (!window.confirm("Confirmar alteração do saldo inicial de " + profileName(profileKey) + "?")) return;
     setData((prev) => ({ ...prev, initialBalances: { ...(prev.initialBalances || {}), [profileKey]: num } }));
     showToast("Saldo inicial atualizado");
@@ -372,7 +395,7 @@ export default function SettingsTab({
   const exportData = () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
-    a.download = "backup-" + new Date().toISOString().slice(0, 10) + ".json";
+    a.download = "backup-" + todayStr() + ".json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     showToast("Backup exportado");
@@ -442,8 +465,7 @@ export default function SettingsTab({
             {(data.profiles || []).filter((p) => profileFilter === "all" || p.key === profileFilter).map((p) => (
               <div key={p.key} className="rounded-2xl border p-4" style={{ borderColor: BORDER }}>
                 <div className="mb-3"><ProfileChip profile={p} /></div>
-                <input id={"settings_initial_" + p.key} type="number" step="0.01" className={inputCls} style={inputStyle} defaultValue={Number(data.initialBalances?.[p.key] || 0)} />
-                <button className="mt-3 w-full rounded-xl py-2.5 text-sm font-bold text-white" style={{ background: "var(--c-couple-grad)" }} onClick={() => saveInitialBalance(p.key, document.getElementById("settings_initial_" + p.key)?.value)}>Salvar base</button>
+                <InitialBalanceField profile={p} value={Number(data.initialBalances?.[p.key] || 0)} onSave={saveInitialBalance} />
               </div>
             ))}
           </div>
@@ -545,7 +567,7 @@ export default function SettingsTab({
               {(data.profiles || []).map((p) => (
                 <label key={p.key} className="block">
                   <span className="block mb-1.5 text-xs font-bold" style={{ color: p.key === "p1" ? "var(--c-felipe)" : p.key === "p2" ? "var(--c-sara)" : "var(--c-other)" }}>{p.name}</span>
-                  <input className={inputCls} style={inputStyle} value={p.name} onChange={(e) => setData((prev) => ({ ...prev, profiles: (prev.profiles || []).map((x) => x.key === p.key ? { ...x, name: e.target.value } : x) }))} />
+                  <ProfileNameInput profile={p} onCommit={(name) => setData((prev) => ({ ...prev, profiles: (prev.profiles || []).map((x) => x.key === p.key ? { ...x, name } : x) }))} />
                 </label>
               ))}
             </div>
