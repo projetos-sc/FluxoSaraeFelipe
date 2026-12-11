@@ -44,4 +44,14 @@ describe("Ajustes: simular migração", () => {
     open(sampleData());
     expect(screen.queryByText(/Migrar agora/)).toBeNull();
   });
+
+  it("usa as cores do tema (superfície, borda e texto), para funcionar no tema escuro", () => {
+    open(sampleData());
+    const card = screen.getByText("Novo formato de armazenamento").parentElement;
+    const style = card.getAttribute("style") || "";
+    expect(style).toContain("--c-surface");
+    expect(style).toContain("--c-border");
+    expect(style).toContain("--c-ink");
+    expect(style).not.toContain("--c-card");
+  });
 });
