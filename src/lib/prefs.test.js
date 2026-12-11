@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import * as prefs from "./prefs";
 import { clearLegacyPin, THEME_KEY } from "./prefs";
 
 describe("clearLegacyPin", () => {
@@ -15,5 +16,13 @@ describe("clearLegacyPin", () => {
     localStorage.setItem(THEME_KEY, "dark");
     clearLegacyPin();
     expect(localStorage.getItem(THEME_KEY)).toBe("dark");
+  });
+});
+
+describe("PIN removido", () => {
+  it("prefs não exporta mais funções de PIN", () => {
+    expect(prefs.loadPin).toBeUndefined();
+    expect(prefs.savePin).toBeUndefined();
+    expect(prefs.PIN_KEY).toBeUndefined();
   });
 });

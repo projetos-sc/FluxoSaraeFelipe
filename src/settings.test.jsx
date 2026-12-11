@@ -5,8 +5,8 @@ import SettingsTab from "./SettingsCenter";
 import { migrateData } from "./dataConfig";
 
 function open(extra = {}) {
-  const f = { setData: vi.fn(), showToast: vi.fn(), setModal: vi.fn(), setSavedPin: vi.fn() };
-  render(<SettingsTab data={sampleData()} skipNextSave={{ current: false }} savedPin="" db={null} appId="x" contextTab="dashboard" profileFilter="p1" migrateData={migrateData} {...f} {...extra} />);
+  const f = { setData: vi.fn(), showToast: vi.fn(), setModal: vi.fn(), onSignOut: vi.fn() };
+  render(<SettingsTab data={sampleData()} skipNextSave={{ current: false }} db={null} appId="x" contextTab="dashboard" profileFilter="p1" migrateData={migrateData} {...f} {...extra} />);
   return f;
 }
 

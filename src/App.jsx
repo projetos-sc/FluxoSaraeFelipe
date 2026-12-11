@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { LayoutDashboard, Receipt, CreditCard, TrendingUp, Settings, Plus, ChevronLeft, ChevronRight, ArrowUpCircle, ArrowDownCircle, Check, Wallet, Sun, Moon } from "lucide-react";
 import SettingsTab from "./SettingsCenter";
-import PinLockScreen from "./screens/PinLockScreen";
+import LoginScreen from "./screens/LoginScreen";
 import MonthNav from "./components/MonthNav";
 import ModalRouter from "./forms/ModalRouter";
 import Dashboard from "./screens/Dashboard";
@@ -13,11 +13,12 @@ import { ProfileBadge } from "./components/ui";
 import { currentMonthStr, addMonths } from "./lib/dates";
 import { fmtMonthLabel } from "./lib/format";
 import { DEFAULT_STATE, migrateData } from "./dataConfig";
-import { signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged } from 'firebase/auth';
 import { doc, setDoc, onSnapshot, getDoc } from 'firebase/firestore';
 import { LOCAL_GOOD_BACKUP_KEY, LOCAL_PREVIOUS_BACKUP_KEY, clonePersistedData, hasMeaningfulUserData, readLocalBackup, writeLocalBackup } from "./lib/localBackup";
 import { auth, db, appId, LEGACY_APP_IDS } from "./lib/firebase";
-import { loadTheme, saveTheme, loadPin } from "./lib/prefs";
+import { loadTheme, saveTheme, clearLegacyPin } from "./lib/prefs";
+import { signInWithGoogle, signOutUser, isPermissionDenied } from "./lib/auth";
 
 
 const FONT_LINK_ID = "fluxo-casal-fonts";
@@ -57,8 +58,10 @@ function GlobalFAB({ setModal, isDesktop, isOtherProfile = false }) {
 export default function App() {
   const [data, setData] = useState(null);
   const [ready, setReady] = useState(false);
-  const [savedPin, setSavedPin] = useState("0403");
-  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [authResolved, setAuthResolved] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
+  const [authError, setAuthError] = useState(null);
+  const [loadError, setLoadError] = useState(null); // null | "denied" | "error"
   const [tab, setTab] = useState("dashboard");
   const [moreOpen, setMoreOpen] = useState(false);
   const [settingsContext, setSettingsContext] = useState("dashboard");
@@ -77,7 +80,7 @@ export default function App() {
   const lastPersistedDataRef = useRef(null);
 
 
-  useEffect(() => { loadPin().then((p) => { setSavedPin(p || "0403"); }); }, []);
+  useEffect(() => { clearLegacyPin(); }, []);
   useEffect(() => { loadTheme().then((t) => { setTheme(t); }); }, []);
 
   useEffect(() => {
@@ -102,13 +105,19 @@ export default function App() {
   const toggleTheme = useCallback(() => { setTheme((prev) => { const next = prev === "light" ? "dark" : "light"; saveTheme(next); return next; }); }, []);
 
   useEffect(() => {
-    if (!auth) return;
-    signInAnonymously(auth).catch(() => {});
-    const unsubscribe = onAuthStateChanged(auth, setUser);
+    if (!auth) { setAuthResolved(true); return; }
+    const unsubscribe = onAuthStateChanged(auth, (u) => { setUser(u || null); setAuthResolved(true); });
     return () => unsubscribe();
   }, []);
 
   useEffect(() => {
+    // A cada troca de usuário (ou saída), a tela começa limpa: nada da conta anterior fica.
+    hasHydratedFromServer.current = false;
+    lastPersistedDataRef.current = null;
+    skipNextSave.current = true;
+    setData(null);
+    setReady(false);
+    setLoadError(null);
     if (!user || !db) return;
     const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'finances', 'shared_state');
     const backupRef = doc(db, 'artifacts', appId, 'public', 'data', 'finances', 'shared_state_backup_weekly');
@@ -216,11 +225,13 @@ export default function App() {
       hydrate(snapshot).catch((err) => {
         console.error("Hydration error", err);
         setSyncStatus("error");
+        setLoadError(isPermissionDenied(err) ? "denied" : "error");
         setReady(true);
       });
     }, (err) => {
       console.error("Sync error", err);
       setSyncStatus("error");
+      setLoadError(isPermissionDenied(err) ? "denied" : "error");
       setReady(true);
     });
 
@@ -287,20 +298,26 @@ export default function App() {
   const updateItem = useCallback((key, id, patch) => { setData((prev) => ({ ...prev, [key]: (prev[key] || []).map((it) => (it.id === id ? { ...it, ...patch } : it)) })); }, []);
   const removeItem = useCallback((key, id) => { setData((prev) => ({ ...prev, [key]: (prev[key] || []).filter((it) => it.id !== id) })); }, []);
 
-  if (!ready || !data || !data.profiles) {
-    return (
-      <div className="min-h-[520px] h-screen flex flex-col items-center justify-center w-full" style={{ backgroundColor: PAPER }}>
-        <div className="flex flex-col items-center gap-5">
-           <div className="w-12 h-12 rounded-full border-4 border-t-transparent animate-spin shadow-md" style={{ borderColor: `${COUPLE}33`, borderTopColor: COUPLE }} />
-           <p style={{ color: MUTED, fontFamily: "'Inter', sans-serif" }} className="text-sm font-semibold animate-pulse tracking-wide">Carregando Nuvem Firebase...</p>
-        </div>
-      </div>
-    );
-  }
+  const handleSignIn = async () => {
+    setAuthError(null);
+    setSigningIn(true);
+    try { await signInWithGoogle(); }
+    catch (e) { setAuthError("Não foi possível entrar. Tente de novo."); }
+    finally { setSigningIn(false); }
+  };
+  const handleSignOut = async () => {
+    try { await signOutUser(); } catch (e) { console.error("Erro ao sair", e); }
+    hasHydratedFromServer.current = false;
+    setData(null);
+    setReady(false);
+    setLoadError(null);
+  };
+  const loginProps = { email: user?.email, error: authError, onSignIn: handleSignIn, onSignOut: handleSignOut, onRetry: () => window.location.reload(), theme, toggleTheme };
 
-  if (!isUnlocked) {
-    return <PinLockScreen onUnlock={() => setIsUnlocked(true)} savedPin={savedPin} setSavedPin={setSavedPin} theme={theme} toggleTheme={toggleTheme} />;
-  }
+  if (!authResolved) return <LoginScreen status="checking" {...loginProps} />;
+  if (!user) return <LoginScreen status={signingIn ? "signingIn" : "signedOut"} {...loginProps} />;
+  if (loadError) return <LoginScreen status={loadError} {...loginProps} />;
+  if (!ready || !data || !data.profiles) return <LoginScreen status="checking" {...loginProps} />;
 
   const profileName = (key) => (data.profiles || []).find((p) => p.key === key)?.name || key;
   const isOtherProfile = profileFilter === "p3";
@@ -343,7 +360,7 @@ export default function App() {
 
       {tab === "cards" && <CardsTab data={data} month={month} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} paidStatements={data.paidStatements || {}} togglePaidStatement={(cardId, m) => setData((prev) => { const k = `${cardId}-${m}`; const next = { ...(prev.paidStatements || {}) }; if (next[k]) delete next[k]; else next[k] = true; return { ...prev, paidStatements: next }; })} />}
       {tab === "investments" && <InvestmentsTab data={data} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} updateItem={updateItem} showToast={showToast} setData={setData} />}
-      {tab === "settings" && <SettingsTab data={data} setData={setData} showToast={showToast} skipNextSave={skipNextSave} setModal={setModal} savedPin={savedPin} setSavedPin={setSavedPin} db={db} appId={appId} contextTab={settingsContext} profileFilter={profileFilter} migrateData={migrateData} />}
+      {tab === "settings" && <SettingsTab data={data} setData={setData} showToast={showToast} skipNextSave={skipNextSave} setModal={setModal} user={user} onSignOut={handleSignOut} db={db} appId={appId} contextTab={settingsContext} profileFilter={profileFilter} migrateData={migrateData} />}
     </div>
   );
 
