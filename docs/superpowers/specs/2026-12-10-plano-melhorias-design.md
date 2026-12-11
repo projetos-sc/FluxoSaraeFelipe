@@ -99,3 +99,7 @@ Proteção dos dados reais:
 
 Estrutura exata das pastas de `src/`, biblioteca de testes (sugestão: Vitest), versão do Firebase
 na atualização e detalhes visuais das janelas novas.
+
+## Divisão da fase 3
+
+A fase 3 foi dividida: **3A** acesso seguro (login Google, regras só para as duas contas, remoção do PIN), **3B** armazenamento por item com centavos e histórico, **3C** backups diários e Firebase atualizado.
