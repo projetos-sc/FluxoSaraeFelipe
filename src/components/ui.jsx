@@ -6,7 +6,7 @@ import { inputCls, inputStyle } from "../theme";
 
 export function Money({ value, tone }) {
   const color = tone === "income" ? INCOME : tone === "expense" ? EXPENSE : INK;
-  return <span style={{ fontFamily: "'Source Serif 4', serif", color, fontVariantNumeric: "tabular-nums" }}>{fmtCurrency(value)}</span>;
+  return <span className="money-value" style={{ fontFamily: "'Source Serif 4', serif", color, fontVariantNumeric: "tabular-nums" }}>{fmtCurrency(value)}</span>;
 }
 
 export function SectionTitle({ children, subtitle }) {

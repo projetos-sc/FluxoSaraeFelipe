@@ -44,7 +44,7 @@ export default function CardsTab({ data, month, profileFilter, profileName, setM
                   {rows.map((r) => (
                     <div key={r.id} className="flex items-center justify-between py-2 text-sm gap-2">
                       <button onClick={() => setModal({ type: "cardPurchase", cardId: c.id, item: r.purchase })} className="flex-1 text-left cursor-pointer"><span className="font-bold">{r.description} {r.of > 1 && `(${r.number}/${r.of})`}</span></button>
-                      <span className="font-bold">{fmtCurrency(r.amount)}</span><button aria-label={`Excluir compra ${r.description}`} onClick={() => setConfirmDeletePurchaseId(r.purchase.id)} style={{ color: EXPENSE }}><Trash2 size={14} /></button>
+                      <span className="font-bold money-value">{fmtCurrency(r.amount)}</span><button aria-label={`Excluir compra ${r.description}`} onClick={() => setConfirmDeletePurchaseId(r.purchase.id)} style={{ color: EXPENSE }}><Trash2 size={14} /></button>
                     </div>
                   ))}
                 </div>

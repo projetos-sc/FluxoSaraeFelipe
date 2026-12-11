@@ -8,3 +8,14 @@ export async function loadTheme() {
 export async function saveTheme(theme) {
   try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
 }
+
+export const HIDE_VALUES_KEY = "fluxo-casal-hide-values";
+
+// "Olhinho": esconde os valores em dinheiro neste aparelho (a escolha fica guardada aqui, não na nuvem).
+export function loadHideValues() {
+  try { return localStorage.getItem(HIDE_VALUES_KEY) === "1"; } catch (e) { return false; }
+}
+
+export function saveHideValues(hidden) {
+  try { localStorage.setItem(HIDE_VALUES_KEY, hidden ? "1" : "0"); } catch (e) {}
+}
