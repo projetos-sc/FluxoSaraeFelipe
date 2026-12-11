@@ -40,3 +40,5 @@ em vez de guardar um arquivo vazio.
 - Se a chave vazar, apague-a em Contas de serviço > Chaves, crie outra e troque o segredo.
 - Esse backup protege contra apagar o projeto Firebase por engano e contra erro nos dados. Ele **não** é criptografado:
   quem entrar no repositório privado lê tudo. Mantenha poucas pessoas com acesso.
+- **Atualizar a ferramenta:** depois de mesclar uma correção no repositório público, troque o número do commit em
+  `.github/workflows/backup.yml` do repositório privado pelo commit novo da `main` e rode a rotina uma vez à mão.
