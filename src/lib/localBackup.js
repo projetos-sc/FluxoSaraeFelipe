@@ -35,3 +35,11 @@ export function writeLocalBackup(key, value) {
     console.warn("Não foi possível atualizar o backup local:", e);
   }
 }
+
+// Apaga as cópias locais dos dados financeiros (ao sair ou trocar de conta neste aparelho).
+export function clearLocalBackups() {
+  try {
+    localStorage.removeItem(LOCAL_GOOD_BACKUP_KEY);
+    localStorage.removeItem(LOCAL_PREVIOUS_BACKUP_KEY);
+  } catch (e) {}
+}

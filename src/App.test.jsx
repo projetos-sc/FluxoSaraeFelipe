@@ -1,0 +1,123 @@
+import React from "react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, act, waitFor } from "@testing-library/react";
+
+const h = vi.hoisted(() => ({
+  authCb: null,
+  snap: null,
+  setDoc: vi.fn(async () => {}),
+  getDoc: vi.fn(async () => ({ exists: () => false })),
+}));
+
+vi.mock("firebase/auth", () => ({
+  onAuthStateChanged: (_a, cb) => { h.authCb = cb; return () => {}; },
+  signInWithPopup: vi.fn(),
+  signInWithRedirect: vi.fn(),
+  signOut: vi.fn(async () => {}),
+  getAuth: vi.fn(),
+  GoogleAuthProvider: class { setCustomParameters() {} },
+}));
+vi.mock("firebase/firestore", () => ({
+  doc: (...a) => ({ path: a.slice(1).join("/") }),
+  setDoc: h.setDoc,
+  getDoc: h.getDoc,
+  onSnapshot: vi.fn((ref, ok, err) => { h.snap = { ok, err }; return () => {}; }),
+  getFirestore: vi.fn(),
+}));
+vi.mock("./lib/firebase", () => ({ auth: { id: "a" }, db: { id: "d" }, appId: "teste", LEGACY_APP_IDS: [] }));
+
+import App from "./App";
+import { DEFAULT_STATE } from "./dataConfig";
+import { LOCAL_GOOD_BACKUP_KEY } from "./lib/localBackup";
+
+const A = { email: "a@exemplo.test", uid: "uA", isAnonymous: false };
+const B = { email: "b@exemplo.test", uid: "uB", isAnonymous: false };
+const login = (u) => act(() => { h.authCb(u); });
+
+function docWith(profileName, withTx = true) {
+  const data = {
+    ...DEFAULT_STATE,
+    profiles: [{ key: "p1", name: profileName }, { key: "p2", name: "Sara" }, { key: "p3", name: "Outros" }],
+    transactions: withTx ? [{ id: "t1", profile: "p1", type: "expense", description: "Mercado", amount: 10, date: "2026-12-01", month: "2026-12", status: "paid" }] : [],
+  };
+  return { exists: () => true, data: () => data, metadata: { fromCache: false } };
+}
+const missing = (fromCache) => ({ exists: () => false, data: () => undefined, metadata: { fromCache } });
+
+beforeEach(() => {
+  h.authCb = null; h.snap = null;
+  h.setDoc.mockClear(); h.getDoc.mockReset(); h.getDoc.mockResolvedValue({ exists: () => false });
+  localStorage.clear();
+});
+afterEach(() => vi.useRealTimers());
+
+describe("carga sem rede", () => {
+  it("snapshot vazio vindo do cache NÃO cria nem recupera nada na nuvem", async () => {
+    localStorage.setItem(LOCAL_GOOD_BACKUP_KEY, JSON.stringify(docWith("ZZLocal").data()));
+    render(<App />);
+    await login(A);
+    await act(async () => { h.snap.ok(missing(true)); });
+    expect(h.setDoc).not.toHaveBeenCalled();
+    expect(screen.queryByText(/ZZLocal/)).toBeNull();
+  });
+
+  it("sem resposta do servidor em 15 s mostra erro com Tentar de novo", async () => {
+    vi.useFakeTimers();
+    render(<App />);
+    await login(A);
+    await act(async () => { h.snap.ok(missing(true)); });
+    await act(async () => { vi.advanceTimersByTime(16000); });
+    expect(screen.getByText(/Não foi possível carregar seus dados/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
+    expect(h.setDoc).not.toHaveBeenCalled();
+  });
+
+  it("documento realmente novo (resposta do servidor) continua sendo criado", async () => {
+    render(<App />);
+    await login(A);
+    await act(async () => { h.snap.ok(missing(false)); });
+    await waitFor(() => expect(h.setDoc).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("troca de conta", () => {
+  it("carga em andamento da conta anterior não aparece nem grava na nova", async () => {
+    let release;
+    h.getDoc.mockImplementation(() => new Promise((res) => { release = () => res({ exists: () => true, data: () => docWith("ZZPerfilA").data() }); }));
+    render(<App />);
+    await login(A);
+    // doc da conta A existe mas vazio: o hydrate consulta o backup (getDoc pendente)
+    await act(async () => { h.snap.ok(docWith("x", false)); });
+    await login(B);
+    await act(async () => { release(); });
+    expect(screen.queryByText(/ZZPerfilA/)).toBeNull();
+    expect(h.setDoc).not.toHaveBeenCalled();
+  });
+});
+
+describe("backups locais", () => {
+  const seed = () => localStorage.setItem(LOCAL_GOOD_BACKUP_KEY, JSON.stringify(docWith("ZZLocal").data()));
+
+  it("sair apaga os backups do aparelho", async () => {
+    render(<App />);
+    await login(A);
+    seed();
+    await login(null);
+    expect(localStorage.getItem(LOCAL_GOOD_BACKUP_KEY)).toBeNull();
+  });
+
+  it("trocar de conta apaga os backups da anterior", async () => {
+    render(<App />);
+    await login(A);
+    seed();
+    await login(B);
+    expect(localStorage.getItem(LOCAL_GOOD_BACKUP_KEY)).toBeNull();
+  });
+
+  it("abrir o app sem sessão NÃO apaga o backup (recuperação offline)", async () => {
+    seed();
+    render(<App />);
+    await login(null);
+    expect(localStorage.getItem(LOCAL_GOOD_BACKUP_KEY)).not.toBeNull();
+  });
+});

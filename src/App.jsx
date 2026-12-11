@@ -15,10 +15,11 @@ import { withCardStatements, toggleStatementPaid } from "./lib/cards";
 import { DEFAULT_STATE, migrateData } from "./dataConfig";
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, setDoc, onSnapshot, getDoc } from 'firebase/firestore';
-import { LOCAL_GOOD_BACKUP_KEY, LOCAL_PREVIOUS_BACKUP_KEY, clonePersistedData, hasMeaningfulUserData, readLocalBackup, writeLocalBackup } from "./lib/localBackup";
+import { LOCAL_GOOD_BACKUP_KEY, LOCAL_PREVIOUS_BACKUP_KEY, clearLocalBackups, clonePersistedData, hasMeaningfulUserData, readLocalBackup, writeLocalBackup } from "./lib/localBackup";
 import { auth, db, appId, LEGACY_APP_IDS } from "./lib/firebase";
 import { loadTheme, saveTheme } from "./lib/prefs";
 import { signOutUser } from "./lib/auth";
+import LoadErrorScreen from "./screens/LoadErrorScreen";
 import LoginScreen from "./screens/LoginScreen";
 
 
@@ -68,6 +69,8 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const [syncStatus, setSyncStatus] = useState("connecting");
   const [user, setUser] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const prevUidRef = useRef(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
   const [theme, setTheme] = useState("light");
@@ -106,19 +109,33 @@ export default function App() {
     if (!auth) return;
     const unsubscribe = onAuthStateChanged(auth, (u) => {
       // Sessão anônima antiga (app antes do login Google) não vale: encerra e pede o Google.
-      if (u && u.isAnonymous) { signOutUser().catch(() => {}); setUser(null); }
-      else setUser(u);
+      const next = u && !u.isAnonymous ? u : null;
+      if (u && u.isAnonymous) signOutUser().catch(() => {});
+      // Saiu ou trocou de conta neste aparelho: as cópias locais da conta anterior não ficam.
+      if (prevUidRef.current && prevUidRef.current !== (next ? next.uid : null)) clearLocalBackups();
+      prevUidRef.current = next ? next.uid : null;
+      setUser(next);
       setAccessDenied(false); setAuthChecked(true);
     });
     return () => unsubscribe();
   }, []);
 
   useEffect(() => {
+    // A cada troca de conta (ou saída) a tela começa limpa: nada da conta anterior fica.
+    hasHydratedFromServer.current = false;
+    lastPersistedDataRef.current = null;
+    skipNextSave.current = true;
+    setData(null);
+    setReady(false);
+    setLoadError(false);
     if (!user || !db) return;
+    let active = true;
+    let loadTimer = null;
     const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'finances', 'shared_state');
     const backupRef = doc(db, 'artifacts', appId, 'public', 'data', 'finances', 'shared_state_backup_weekly');
 
     const hydrate = async (snapshot) => {
+      if (!active) return;
       hasHydratedFromServer.current = false;
       skipNextSave.current = true;
 
@@ -140,6 +157,7 @@ export default function App() {
         if (!hasMeaningfulUserData(hydratedData)) {
           try {
             const cloudBackup = await getDoc(backupRef);
+            if (!active) return;
             if (cloudBackup.exists()) {
               const candidate = migrateData(cloudBackup.data());
               if (hasMeaningfulUserData(candidate)) hydratedData = candidate;
@@ -157,6 +175,7 @@ export default function App() {
             try {
               const legacyRef = doc(db, "artifacts", legacyAppId, "public", "data", "finances", "shared_state");
               const legacySnap = await getDoc(legacyRef);
+              if (!active) return;
 
               if (legacySnap.exists()) {
                 const candidate = migrateData(legacySnap.data());
@@ -171,6 +190,7 @@ export default function App() {
               if (!hasMeaningfulUserData(hydratedData)) {
                 const legacyBackupRef = doc(db, "artifacts", legacyAppId, "public", "data", "finances", "shared_state_backup_weekly");
                 const legacyBackupSnap = await getDoc(legacyBackupRef);
+                if (!active) return;
                 if (legacyBackupSnap.exists()) {
                   const backupCandidate = migrateData(legacyBackupSnap.data());
                   if (hasMeaningfulUserData(backupCandidate)) {
@@ -195,20 +215,28 @@ export default function App() {
         // Só recupera a nuvem automaticamente quando existe uma cópia realmente útil.
         // Dados legados/localizados só são promovidos para a produção quando a produção estava vazia.
         if (hasMeaningfulUserData(hydratedData) && (!hasMeaningfulUserData(migrateData({ ...serverData, profiles, initialBalances })) || recoveredFromLegacyCloud)) {
+          if (!active) return;
           await setDoc(docRef, hydratedData);
+          if (!active) return;
         }
       } else {
         const localBackup = readLocalBackup(LOCAL_PREVIOUS_BACKUP_KEY) || readLocalBackup(LOCAL_GOOD_BACKUP_KEY);
         if (localBackup) {
           hydratedData = migrateData(localBackup);
+          if (!active) return;
           await setDoc(docRef, hydratedData);
+          if (!active) return;
         } else {
           hydratedData = migrateData(DEFAULT_STATE);
           // Documento novo: somente aqui o estado padrão pode ser criado.
+          if (!active) return;
           await setDoc(docRef, hydratedData);
+          if (!active) return;
         }
       }
 
+      if (!active) return;
+      clearTimeout(loadTimer);
       lastPersistedDataRef.current = clonePersistedData(hydratedData);
       writeLocalBackup(LOCAL_GOOD_BACKUP_KEY, hydratedData);
       setData(hydratedData);
@@ -217,20 +245,32 @@ export default function App() {
       setSyncStatus("synced");
     };
 
+    // Sem resposta do servidor em 15 s: mostra erro em vez de ficar carregando para sempre.
+    loadTimer = setTimeout(() => {
+      if (active && !hasHydratedFromServer.current) { setSyncStatus("error"); setLoadError(true); setReady(true); }
+    }, 15000);
+
     const unsubscribe = onSnapshot(docRef, (snapshot) => {
+      if (!active) return;
+      // Sem rede, o SDK entrega um "vazio" vindo do cache. Isso NÃO é a nuvem: nunca pode virar escrita.
+      if (!snapshot.exists() && snapshot.metadata?.fromCache) return;
       hydrate(snapshot).catch((err) => {
+        if (!active) return;
         console.error("Hydration error", err);
         setSyncStatus("error");
+        setLoadError(true);
         setReady(true);
       });
     }, (err) => {
+      if (!active) return;
       console.error("Sync error", err);
       if (err?.code === "permission-denied") setAccessDenied(true);
+      else setLoadError(true);
       setSyncStatus("error");
       setReady(true);
     });
 
-    return () => unsubscribe();
+    return () => { active = false; clearTimeout(loadTimer); unsubscribe(); };
   }, [user]);
 
   useEffect(() => {
@@ -302,6 +342,10 @@ export default function App() {
   }
   if (!user || accessDenied) {
     return <LoginScreen deniedEmail={accessDenied ? user?.email : null} onSignOut={signOutUser} />;
+  }
+
+  if (loadError) {
+    return <LoadErrorScreen onRetry={() => window.location.reload()} onSignOut={signOutUser} />;
   }
 
   if (!ready || !data || !data.profiles) {
