@@ -32,7 +32,7 @@ vi.mock("firebase/firestore", () => ({
   collection: (...a) => ({ path: a.slice(1).join("/") }),
   getDocs: vi.fn(async () => ({ docs: [] })),
   deleteDoc: vi.fn(async () => {}),
-  onSnapshot: vi.fn((ref, ok, err) => { h.snap = { ok, err }; return () => {}; }),
+  onSnapshot: vi.fn((ref, ...rest) => { if (typeof rest[0] !== "function") rest.shift(); h.snap = { ok: rest[0], err: rest[1] }; return () => {}; }),
   getFirestore: vi.fn(),
 }));
 vi.mock("./lib/firebase", () => ({ auth: { id: "a" }, db: { id: "d" }, appId: "teste", LEGACY_APP_IDS: [], clearFirestoreCache: h.clearCache }));

@@ -152,11 +152,17 @@ export function useLegacyData({ user: userProp, enabled = true, showToast }) {
       if (active && !hasHydratedFromServer.current) { setSyncStatus("error"); setLoadError(true); setReady(true); }
     }, 15000);
 
-    const unsubscribe = onSnapshot(docRef, (snapshot) => {
+    // includeMetadataChanges: sem isso o SDK NÃO avisa de novo quando o servidor confirma os mesmos dados
+    // que já estavam no cache, e o app ficaria esperando para sempre (erro de carregamento depois de 15 s).
+    let lastRaw = null;
+    const unsubscribe = onSnapshot(docRef, { includeMetadataChanges: true }, (snapshot) => {
       if (!active) return;
       // Um snapshot vindo do cache (vazio ou possivelmente velho) NÃO é a nuvem: nunca vira dado nem escrita.
-      // O SDK dispara de novo quando o servidor responde.
       if (snapshot.metadata?.fromCache) return;
+      // Evento só de metadados (mesmos dados já carregados): nada a fazer.
+      const raw = snapshot.exists() ? JSON.stringify(snapshot.data()) : "";
+      if (hasHydratedFromServer.current && raw === lastRaw) return;
+      lastRaw = raw;
       hydrate(snapshot).catch((err) => {
         if (!active) return;
         console.error("Hydration error", err);

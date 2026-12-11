@@ -1,14 +1,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 
-const h = vi.hoisted(() => ({ snap: null, setDoc: vi.fn(async () => {}), getDoc: vi.fn(), getDocFromServer: vi.fn() }));
+const h = vi.hoisted(() => ({ snap: null, opts: null, setDoc: vi.fn(async () => {}), getDoc: vi.fn(), getDocFromServer: vi.fn() }));
 
 vi.mock("firebase/firestore", () => ({
   doc: (_db, ...p) => ({ path: p.join("/") }),
   setDoc: h.setDoc,
   getDoc: h.getDoc,
   getDocFromServer: h.getDocFromServer,
-  onSnapshot: vi.fn((ref, ok) => { h.snap = { ok }; return () => {}; }),
+  onSnapshot: vi.fn((ref, ...rest) => {
+    const opts = typeof rest[0] === "function" ? null : rest.shift();
+    h.opts = opts; h.snap = { ok: rest[0] };
+    return () => {};
+  }),
 }));
 vi.mock("../firebase", () => ({ db: { id: "d" }, appId: "app", LEGACY_APP_IDS: [] }));
 
@@ -65,5 +69,35 @@ describe("useLegacyData: aparelho que ficou no formato antigo", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
     expect(savesTo().length).toBe(0);
     expect(result.current.syncStatus).toBe("error");
+  });
+});
+
+describe("useLegacyData: cache do Firestore", () => {
+  const cached = () => ({ ...serverDoc(), metadata: { fromCache: true } });
+
+  it("pede também as mudanças de metadados (senão a confirmação do servidor pode nunca chegar)", async () => {
+    await ready();
+    expect(h.opts).toMatchObject({ includeMetadataChanges: true });
+  });
+
+  it("cache com o documento e depois o servidor com os MESMOS dados: carrega (não fica preso)", async () => {
+    const showToast = vi.fn();
+    const hook = renderHook(() => useLegacyData({ user: { uid: "u1" }, enabled: true, showToast }));
+    await act(async () => { h.snap.ok(cached()); });
+    expect(hook.result.current.ready).toBe(false);
+    await act(async () => { h.snap.ok(serverDoc()); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(hook.result.current.ready).toBe(true);
+    expect(hook.result.current.loadError).toBe(false);
+  });
+
+  it("evento só de metadados (mesmos dados, de novo) não recarrega nem grava nada", async () => {
+    h.getDocFromServer.mockResolvedValue({ exists: () => false });
+    const { result } = await ready();
+    const antes = result.current.data;
+    await act(async () => { h.snap.ok(serverDoc()); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    expect(result.current.data).toBe(antes);
+    expect(savesTo().length).toBe(0);
   });
 });
