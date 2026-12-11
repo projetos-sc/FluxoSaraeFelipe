@@ -52,5 +52,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install backup tool dependencies
+        run: npm ci --prefix ferramentas/backup-externo
+
       - name: Test (emulador do Firestore)
         run: npm run test:emulator

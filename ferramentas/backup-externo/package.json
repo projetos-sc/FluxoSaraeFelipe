@@ -1,0 +1,17 @@
+{
+  "name": "fluxo-backup-externo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lê os dados do Firestore (só leitura) e gera os arquivos de backup. Roda no repositório privado de backups.",
+  "scripts": {
+    "backup": "vite-node cli.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.6.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0",
+    "vite-node": "^2.1.0"
+  }
+}

@@ -1,0 +1,61 @@
+# Copie este arquivo para o REPOSITÓRIO PRIVADO de backups, em .github/workflows/backup.yml
+# (veja o passo a passo em LEIA-ME.md). Antes de usar, troque COLE_AQUI_O_COMMIT pelo commit indicado.
+name: Backup semanal do Fluxo do Casal
+
+on:
+  schedule:
+    - cron: "17 9 * * 0" # domingos, 06:17 em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório privado (onde os backups ficam)
+        uses: actions/checkout@v4
+        with:
+          path: dados
+
+      # O código do backup vem do repositório público, FIXO em um commit que você escolheu:
+      # mudanças futuras no repositório público não rodam aqui sem você atualizar este número.
+      - name: Checkout da ferramenta (commit fixo)
+        uses: actions/checkout@v4
+        with:
+          repository: projetos-sc/FluxoSaraeFelipe
+          ref: COLE_AQUI_O_COMMIT
+          path: app
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Instalar a ferramenta
+        run: npm ci --prefix app/ferramentas/backup-externo
+
+      - name: Gerar o backup (somente leitura no Firestore)
+        working-directory: app/ferramentas/backup-externo
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: npx vite-node cli.mjs "$GITHUB_WORKSPACE/dados/backups"
+
+      - name: Guardar no repositório privado
+        working-directory: dados
+        run: |
+          git config user.name "backup-fluxo"
+          git config user.email "backup-fluxo@users.noreply.github.com"
+          git add backups
+          if git diff --cached --quiet; then
+            echo "Nada novo para guardar."
+          else
+            git commit -m "Backup $(date -u +%F)"
+            git push
+          fi
