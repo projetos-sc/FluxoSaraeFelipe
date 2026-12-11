@@ -163,7 +163,7 @@ export default function Dashboard({ data, month, profileFilter, profileName, set
                       <div key={p.key}>
                         <div className="flex items-center justify-between gap-3 text-xs font-bold mb-1">
                           <span className="flex items-center gap-2 min-w-0" style={{ color: INK }}><Dot color={p.color} />{p.name}</span>
-                          <span className="shrink-0" style={{ color: MUTED }}>{fmtCurrency(p.market)} · {p.percentage.toFixed(0)}%</span>
+                          <span className="shrink-0 money-value" style={{ color: MUTED }}>{fmtCurrency(p.market)} · {p.percentage.toFixed(0)}%</span>
                         </div>
                         <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: MUTED_PANEL }}>
                           <div className="h-full rounded-full" style={{ width: `${Math.min(100, p.percentage)}%`, backgroundColor: p.color }} />
@@ -178,7 +178,7 @@ export default function Dashboard({ data, month, profileFilter, profileName, set
           {pieData.length > 0 && (
             <Card className="p-6 mb-6">
               <p className="text-sm font-bold uppercase tracking-wider mb-4" style={{ color: MUTED }}>Despesas por Categoria</p>
-              <div style={{ height: 240 }}><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={pieData} dataKey="value" nameKey="name" innerRadius={60} outerRadius={95} paddingAngle={3}>{pieData.map((e, i) => <Cell key={e.name} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}</Pie><Tooltip formatter={(v) => fmtCurrency(v)} contentStyle={{ borderRadius: 12, border: 'none', backgroundColor: SURFACE, color: INK }} /></PieChart></ResponsiveContainer></div>
+              <div className="money-value" style={{ height: 240 }}><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={pieData} dataKey="value" nameKey="name" innerRadius={60} outerRadius={95} paddingAngle={3}>{pieData.map((e, i) => <Cell key={e.name} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}</Pie><Tooltip formatter={(v) => fmtCurrency(v)} contentStyle={{ borderRadius: 12, border: 'none', backgroundColor: SURFACE, color: INK }} /></PieChart></ResponsiveContainer></div>
               <div className="flex flex-wrap gap-x-5 gap-y-2.5 mt-6 justify-center">{pieData.slice(0, 6).map((c, i) => (<div key={c.name} className="flex items-center gap-2 text-xs font-semibold" style={{ color: MUTED }}><span className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }} />{c.name}</div>))}</div>
             </Card>
           )}
@@ -191,7 +191,7 @@ export default function Dashboard({ data, month, profileFilter, profileName, set
           {profileFilter === "all" && (data.profiles || []).length > 1 && (
             <Card className="p-6 mb-6">
               <div className="flex items-center gap-2 mb-4" style={{ color: MUTED }}><Scale size={18} style={{ color: COUPLE }} /><span className="text-sm font-bold uppercase tracking-wider" style={{ color: INK }}>Divisão do Casal</span></div>
-              <div style={{ height: 190 }}><ResponsiveContainer width="100%" height="100%"><BarChart data={splitByProfile} margin={{ left: -18, right: 8 }}><CartesianGrid strokeDasharray="3 3" stroke={BORDER} vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 12, fill: MUTED, fontWeight: 700 }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 11, fill: MUTED }} axisLine={false} tickLine={false} width={50} /><Tooltip formatter={(v) => fmtCurrency(v)} contentStyle={{ borderRadius: 12, border: 'none', backgroundColor: SURFACE, color: INK }} /><Bar dataKey="receitas" fill={INCOME} radius={[6, 6, 0, 0]} /><Bar dataKey="despesas" fill={EXPENSE} radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer></div>
+              <div className="money-value" style={{ height: 190 }}><ResponsiveContainer width="100%" height="100%"><BarChart data={splitByProfile} margin={{ left: -18, right: 8 }}><CartesianGrid strokeDasharray="3 3" stroke={BORDER} vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 12, fill: MUTED, fontWeight: 700 }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 11, fill: MUTED }} axisLine={false} tickLine={false} width={50} /><Tooltip formatter={(v) => fmtCurrency(v)} contentStyle={{ borderRadius: 12, border: 'none', backgroundColor: SURFACE, color: INK }} /><Bar dataKey="receitas" fill={INCOME} radius={[6, 6, 0, 0]} /><Bar dataKey="despesas" fill={EXPENSE} radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer></div>
               <div className="flex justify-between text-xs mt-4 font-semibold bg-black/5 p-3 rounded-xl" style={{ color: MUTED }}>{splitByProfile.map((p) => (<span key={p.name} className="flex flex-col items-center flex-1 text-center"><span className="font-black text-sm mb-1" style={{ color: INK }}>{p.name}</span><span>{totalIncomeAll > 0 ? ((p.receitas / totalIncomeAll) * 100).toFixed(0) : 0}% da renda</span><span>{totalExpenseAll > 0 ? ((p.despesas / totalExpenseAll) * 100).toFixed(0) : 0}% dos gastos</span></span>))}</div>
             </Card>
           )}

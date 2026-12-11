@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { LayoutDashboard, Receipt, CreditCard, TrendingUp, Settings, Plus, ChevronLeft, ChevronRight, ArrowUpCircle, ArrowDownCircle, Check, Wallet, Sun, Moon } from "lucide-react";
+import { LayoutDashboard, Receipt, CreditCard, TrendingUp, Settings, Plus, ChevronLeft, ChevronRight, ArrowUpCircle, ArrowDownCircle, Check, Wallet, Sun, Moon, Eye, EyeOff } from "lucide-react";
 import SettingsTab from "./SettingsCenter";
 import MonthNav from "./components/MonthNav";
 import ModalRouter from "./forms/ModalRouter";
@@ -23,7 +23,7 @@ import { useLegacyData } from "./lib/store/useLegacyData";
 import { useCloudData } from "./lib/store/useCloudData";
 import { useUndo } from "./lib/useUndo";
 import UndoToast from "./components/UndoToast";
-import { loadTheme, saveTheme } from "./lib/prefs";
+import { loadTheme, saveTheme, loadHideValues, saveHideValues } from "./lib/prefs";
 import { signOutUser } from "./lib/auth";
 import LoadErrorScreen from "./screens/LoadErrorScreen";
 import LoginScreen from "./screens/LoginScreen";
@@ -99,6 +99,7 @@ export default function App() {
   const setData = isCloud ? undo.trackedSetData : rawSetData;
   const replaceData = useCallback((value) => { rawSetData(value); undo.dismiss(); }, [rawSetData, undo.dismiss]);
   const [theme, setTheme] = useState("light");
+  const [hideValues, setHideValues] = useState(loadHideValues);
   const [isDesktop, setIsDesktop] = useState(false);
   const containerRef = useRef(null);
 
@@ -124,6 +125,8 @@ export default function App() {
     }
   }, []);
 
+  useEffect(() => { document.documentElement.dataset.privacy = hideValues ? "hidden" : "shown"; }, [hideValues]);
+  const toggleHideValues = useCallback(() => { setHideValues((prev) => { saveHideValues(!prev); return !prev; }); }, []);
   const toggleTheme = useCallback(() => { setTheme((prev) => { const next = prev === "light" ? "dark" : "light"; saveTheme(next); return next; }); }, []);
 
   useEffect(() => {
@@ -260,6 +263,7 @@ export default function App() {
   );
 
   const themeToggleBtn = <button onClick={toggleTheme} className="w-10 h-10 rounded-full flex items-center justify-center border shrink-0 bg-transparent cursor-pointer hover:bg-black/5 transition-all shadow-sm" style={{ borderColor: BORDER_SOFT, color: MUTED, backgroundColor: SURFACE }} title={theme === "light" ? "Modo escuro" : "Modo claro"}>{theme === "light" ? <Moon size={18} /> : <Sun size={18} />}</button>;
+  const hideValuesBtn = <button onClick={toggleHideValues} aria-label={hideValues ? "Mostrar valores" : "Ocultar valores"} title={hideValues ? "Mostrar valores" : "Ocultar valores (passe o mouse sobre um valor para vê-lo)"} className="w-10 h-10 rounded-full flex items-center justify-center border shrink-0 bg-transparent cursor-pointer hover:bg-black/5 transition-all shadow-sm" style={{ borderColor: BORDER_SOFT, color: MUTED }}>{hideValues ? <EyeOff size={18} /> : <Eye size={18} />}</button>;
   const settingsContextLabel = settingsContext === "transactions" ? "Lançamentos" : settingsContext === "cards" ? "Cartões" : settingsContext === "investments" ? "Investimentos" : "Visão Geral";
   const settingsBtn = <button onClick={() => { setSettingsContext(tab === "settings" ? settingsContext : tab); setTab("settings"); setMoreOpen(false); }} className="w-10 h-10 rounded-full flex items-center justify-center border shrink-0 cursor-pointer hover:bg-black/5 transition-all shadow-sm" style={{ borderColor: BORDER_SOFT, color: accentStyle["--c-couple"] || COUPLE, backgroundColor: SURFACE }} title={"Ajustes de " + settingsContextLabel}><Settings size={18} /></button>
 
@@ -285,7 +289,7 @@ export default function App() {
               ))}
             </div>
           </div>
-          <div className="mt-8 flex justify-between items-center px-1 pt-4 border-t" style={{ borderColor: BORDER }}><span className="text-xs font-semibold" style={{ color: MUTED }}>Ferramentas</span><div className="flex items-center gap-2">{themeToggleBtn}{settingsBtn}</div></div>
+          <div className="mt-8 flex justify-between items-center px-1 pt-4 border-t" style={{ borderColor: BORDER }}><span className="text-xs font-semibold" style={{ color: MUTED }}>Ferramentas</span><div className="flex items-center gap-2">{hideValuesBtn}{themeToggleBtn}{settingsBtn}</div></div>
         </div>
         <div className="flex-1 min-w-0 flex flex-col relative max-h-screen overflow-hidden">
           <div className="flex items-center justify-between px-8 lg:px-12 pt-8 pb-6 shrink-0 border-b bg-white/40 backdrop-blur-md z-20" style={{ borderColor: BORDER, backgroundColor: `${PANEL_TINT}99` }}>
@@ -313,7 +317,7 @@ export default function App() {
               {syncStatus === "connecting" ? "☁️ Conectando..." : syncStatus === "saving" ? "⏳ Sincronizando..." : syncStatus === "error" ? "⚠️ Erro na Nuvem" : "☁️ Nuvem Sincronizada"}
             </p>
           </div>
-          <div className="flex items-center gap-2">{themeToggleBtn}{settingsBtn}<div className="flex items-center -space-x-1.5 ml-1">{(data.profiles || []).map((p) => <ProfileBadge key={p.key} name={p.name} color={profileColor(data, p.key)} />)}</div></div>
+          <div className="flex items-center gap-2">{hideValuesBtn}{themeToggleBtn}{settingsBtn}<div className="flex items-center -space-x-1.5 ml-1">{(data.profiles || []).map((p) => <ProfileBadge key={p.key} name={p.name} color={profileColor(data, p.key)} />)}</div></div>
         </div>
         <div className="px-5 pb-3 flex items-center gap-2">{profileChips(false)}</div>
         {monthNavVisible && <div className="px-5 pb-3 flex justify-end">{monthNav}</div>}

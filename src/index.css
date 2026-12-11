@@ -13,3 +13,16 @@
     display: none;
   }
 }
+
+/* Olhinho: com os valores ocultos eles ficam borrados; no computador aparecem enquanto o mouse está em cima. */
+[data-privacy="hidden"] .money-value {
+  filter: blur(8px);
+  transition: filter 0.15s ease;
+  user-select: none;
+}
+/* Só em aparelhos com mouse: no celular o valor só aparece clicando no olhinho de novo. */
+@media (hover: hover) {
+  [data-privacy="hidden"] .money-value:hover {
+    filter: none;
+  }
+}

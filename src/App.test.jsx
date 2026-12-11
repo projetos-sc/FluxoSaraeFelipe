@@ -285,3 +285,20 @@ describe("formato de armazenamento", () => {
     expect(await screen.findByTitle("Excluir lançamento")).toBeTruthy();
   });
 });
+
+describe("ocultar valores", () => {
+  it("o olhinho oculta e mostra os valores, e lembra a escolha", async () => {
+    render(<App />);
+    await login(A);
+    await act(async () => { h.snap.ok(docWith("Felipe")); });
+    const hide = (await screen.findAllByRole("button", { name: "Ocultar valores" }))[0];
+    expect(document.documentElement.dataset.privacy).toBe("shown");
+    fireEvent.click(hide);
+    expect(document.documentElement.dataset.privacy).toBe("hidden");
+    expect(localStorage.getItem("fluxo-casal-hide-values")).toBe("1");
+    const show = (await screen.findAllByRole("button", { name: "Mostrar valores" }))[0];
+    fireEvent.click(show);
+    expect(document.documentElement.dataset.privacy).toBe("shown");
+    expect(localStorage.getItem("fluxo-casal-hide-values")).toBe("0");
+  });
+});
