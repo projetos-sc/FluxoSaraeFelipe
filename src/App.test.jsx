@@ -232,4 +232,22 @@ describe("formato de armazenamento", () => {
     expect(h.snap).toBeNull();
     expect(h.setDoc).not.toHaveBeenCalled();
   });
+
+  it("formato novo: apagar o único lançamento funciona e Desfazer traz de volta", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-15T12:00:00-03:00"));
+    h.getDocFromServer.mockResolvedValue({ exists: () => true, data: () => ({ version: 2 }) });
+    render(<App />);
+    await login(A);
+    await waitFor(() => expect(h.snap).not.toBeNull());
+    await act(async () => { h.snap.ok(cloudChanges("ZZUndo")); });
+    fireEvent.click((await screen.findAllByText("Lançamentos"))[0]);
+    fireEvent.click(await screen.findByTitle("Excluir lançamento"));
+    fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
+    expect(await screen.findByText("Item apagado")).toBeTruthy();
+    expect(screen.queryByTitle("Excluir lançamento")).toBeNull();
+    expect(screen.queryByText("Alteração bloqueada para proteger seus dados.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    expect(await screen.findByTitle("Excluir lançamento")).toBeTruthy();
+  });
 });

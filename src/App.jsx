@@ -21,6 +21,8 @@ import { auth, db, appId } from "./lib/firebase";
 import { useStoreMode } from "./lib/store/useStoreMode";
 import { useLegacyData } from "./lib/store/useLegacyData";
 import { useCloudData } from "./lib/store/useCloudData";
+import { useUndo } from "./lib/useUndo";
+import UndoToast from "./components/UndoToast";
 import { loadTheme, saveTheme } from "./lib/prefs";
 import { signOutUser } from "./lib/auth";
 import LoadErrorScreen from "./screens/LoadErrorScreen";
@@ -83,12 +85,14 @@ export default function App() {
   const cloudSkipRef = useRef(false);
   const isCloud = mode === "cloud";
   const data = isCloud ? cloud.data : legacy.data;
-  const setData = isCloud ? cloud.setData : legacy.setData;
+  const rawSetData = isCloud ? cloud.setData : legacy.setData;
   const ready = isCloud ? cloud.status === "ready" : legacy.ready;
   const syncStatus = isCloud ? cloud.syncStatus : legacy.syncStatus;
   const skipNextSave = isCloud ? cloudSkipRef : legacy.skipNextSave;
   const loadError = mode === "error" || (isCloud ? cloud.status === "error" : legacy.loadError);
   const deniedByStore = mode === "denied" || (isCloud ? cloud.status === "denied" : legacy.accessDenied);
+  const undo = useUndo({ data, setData: rawSetData, enabled: isCloud });
+  const setData = isCloud ? undo.trackedSetData : rawSetData;
   const [theme, setTheme] = useState("light");
   const [isDesktop, setIsDesktop] = useState(false);
   const containerRef = useRef(null);
@@ -151,13 +155,13 @@ export default function App() {
     if (shouldRemindExport()) { markReminded(); setShowExportReminder(true); }
   }, [ready, data]);
 
-  const addItem = useCallback((key, item) => { setData((prev) => ({ ...prev, [key]: [...(prev[key] || []), { id: uid(), ...item }] })); }, []);
-  const updateItem = useCallback((key, id, patch) => { setData((prev) => ({ ...prev, [key]: (prev[key] || []).map((it) => (it.id === id ? { ...it, ...patch } : it)) })); }, []);
-  const removeItem = useCallback((key, id) => { setData((prev) => ({ ...prev, [key]: (prev[key] || []).filter((it) => it.id !== id) })); }, []);
+  const addItem = useCallback((key, item) => { setData((prev) => ({ ...prev, [key]: [...(prev[key] || []), { id: uid(), ...item }] })); }, [setData]);
+  const updateItem = useCallback((key, id, patch) => { setData((prev) => ({ ...prev, [key]: (prev[key] || []).map((it) => (it.id === id ? { ...it, ...patch } : it)) })); }, [setData]);
+  const removeItem = useCallback((key, id) => { setData((prev) => ({ ...prev, [key]: (prev[key] || []).filter((it) => it.id !== id) })); }, [setData]);
 
   // Faturas de cartão são derivadas a cada mudança; as telas leem viewData, Ajustes e formulários leem data.
   const viewData = useMemo(() => (data && data.profiles ? withCardStatements(data) : data), [data]);
-  const togglePaidStatement = useCallback((cardId, m) => setData((prev) => toggleStatementPaid(prev, cardId, m)), []);
+  const togglePaidStatement = useCallback((cardId, m) => setData((prev) => toggleStatementPaid(prev, cardId, m)), [setData]);
 
   if (!authChecked) {
     return <div className="min-h-[520px] h-screen" style={{ backgroundColor: PAPER }} />;
@@ -328,6 +332,7 @@ export default function App() {
           </div>
         </div>
       )}
+      <UndoToast offer={undo.offer} onUndo={undo.undo} onDismiss={undo.dismiss} />
       {toast && <div className="fixed bottom-24 lg:bottom-12 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-2xl text-sm font-bold text-white shadow-2xl animate-in slide-in-from-bottom-4 flex items-center gap-2.5" style={{ backgroundColor: INK, border: `1px solid ${BORDER_SOFT}` }}><Check size={18} style={{ color: INCOME }} />{toast}</div>}
       {modal && <ModalRouter modal={modal} onClose={() => setModal(null)} data={data} setData={setData} addItem={addItem} updateItem={updateItem} removeItem={removeItem} month={month} profileFilter={profileFilter} showToast={showToast} />}
     </div>
