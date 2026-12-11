@@ -9,7 +9,9 @@ import CardsTab from "./screens/CardsTab";
 import InvestmentsTab from "./screens/InvestmentsTab";
 import { BORDER, BORDER_SOFT, CARD_BLUE, COUPLE, EXPENSE, INCOME, INK, MUTED, PANEL_TINT, PAPER, PAPER_TINT, SURFACE, THEMES, profileColor } from "./theme";
 import { ProfileBadge } from "./components/ui";
-import { currentMonthStr, addMonths } from "./lib/dates";
+import { currentMonthStr, addMonths, todayStr } from "./lib/dates";
+import { runDailyBackup } from "./lib/dailyBackup";
+import { shouldRemindExport, markReminded } from "./lib/exportReminder";
 import { fmtMonthLabel } from "./lib/format";
 import { withCardStatements, toggleStatementPaid } from "./lib/cards";
 import { DEFAULT_STATE, migrateData } from "./dataConfig";
@@ -71,6 +73,9 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [loadError, setLoadError] = useState(false);
   const prevUidRef = useRef(null);
+  const lastBackupDayRef = useRef(null);
+  const remindCheckedRef = useRef(false);
+  const [showExportReminder, setShowExportReminder] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
   const [theme, setTheme] = useState("light");
@@ -243,6 +248,16 @@ export default function App() {
       setReady(true);
       hasHydratedFromServer.current = true;
       setSyncStatus("synced");
+
+      // Cópia diária (melhor esforço): uma por dia, do começo do dia; nunca atrapalha o app.
+      const today = todayStr();
+      if (lastBackupDayRef.current !== today) {
+        lastBackupDayRef.current = today;
+        runDailyBackup({ db, appId, data: hydratedData, today }).catch((e) => {
+          console.warn("Backup diário não concluído:", e);
+          lastBackupDayRef.current = null;
+        });
+      }
     };
 
     // Sem resposta do servidor em 15 s: mostra erro em vez de ficar carregando para sempre.
@@ -327,6 +342,12 @@ export default function App() {
     }, 1000);
     return () => clearTimeout(saveTimer.current);
   }, [data, ready, user]);
+
+  useEffect(() => {
+    if (!ready || !data || remindCheckedRef.current) return;
+    remindCheckedRef.current = true;
+    if (shouldRemindExport()) { markReminded(); setShowExportReminder(true); }
+  }, [ready, data]);
 
   const showToast = useCallback((msg) => { setToast(msg); setTimeout(() => setToast(null), 2500); }, []);
   const addItem = useCallback((key, item) => { setData((prev) => ({ ...prev, [key]: [...(prev[key] || []), { id: uid(), ...item }] })); }, []);
@@ -497,6 +518,15 @@ export default function App() {
   return (
     <div ref={containerRef} className="w-full relative bg-black/5">
       {isDesktop ? desktopView : mobileView}
+      {showExportReminder && (
+        <div role="status" className="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md px-4 py-3 rounded-2xl text-sm shadow-xl border flex flex-col gap-2" style={{ backgroundColor: SURFACE, borderColor: BORDER, color: INK }}>
+          <span className="font-semibold">Faz mais de 7 dias que você não exporta um backup.</span>
+          <div className="flex gap-2 justify-end">
+            <button className="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer" style={{ border: `1px solid ${BORDER_SOFT}`, color: MUTED }} onClick={() => setShowExportReminder(false)}>Depois</button>
+            <button className="px-3 py-1.5 rounded-xl text-xs font-bold text-white cursor-pointer" style={{ background: "var(--c-couple-grad)" }} onClick={() => { setShowExportReminder(false); setTab("settings"); }}>Exportar agora</button>
+          </div>
+        </div>
+      )}
       {toast && <div className="fixed bottom-24 lg:bottom-12 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-2xl text-sm font-bold text-white shadow-2xl animate-in slide-in-from-bottom-4 flex items-center gap-2.5" style={{ backgroundColor: INK, border: `1px solid ${BORDER_SOFT}` }}><Check size={18} style={{ color: INCOME }} />{toast}</div>}
       {modal && <ModalRouter modal={modal} onClose={() => setModal(null)} data={data} setData={setData} addItem={addItem} updateItem={updateItem} removeItem={removeItem} month={month} profileFilter={profileFilter} showToast={showToast} />}
     </div>

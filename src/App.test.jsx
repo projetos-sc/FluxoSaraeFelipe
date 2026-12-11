@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, act, waitFor } from "@testing-library/react";
+import { render, screen, act, waitFor, fireEvent } from "@testing-library/react";
 
 const h = vi.hoisted(() => ({
   authCb: null,
@@ -21,6 +21,9 @@ vi.mock("firebase/firestore", () => ({
   doc: (...a) => ({ path: a.slice(1).join("/") }),
   setDoc: h.setDoc,
   getDoc: h.getDoc,
+  collection: (...a) => ({ path: a.slice(1).join("/") }),
+  getDocs: vi.fn(async () => ({ docs: [] })),
+  deleteDoc: vi.fn(async () => {}),
   onSnapshot: vi.fn((ref, ok, err) => { h.snap = { ok, err }; return () => {}; }),
   getFirestore: vi.fn(),
 }));
@@ -29,6 +32,8 @@ vi.mock("./lib/firebase", () => ({ auth: { id: "a" }, db: { id: "d" }, appId: "t
 import App from "./App";
 import { DEFAULT_STATE } from "./dataConfig";
 import { LOCAL_GOOD_BACKUP_KEY } from "./lib/localBackup";
+import { todayStr } from "./lib/dates";
+import { LAST_EXPORT_KEY } from "./lib/exportReminder";
 
 const A = { email: "a@exemplo.test", uid: "uA", isAnonymous: false };
 const B = { email: "b@exemplo.test", uid: "uB", isAnonymous: false };
@@ -119,5 +124,49 @@ describe("backups locais", () => {
     render(<App />);
     await login(null);
     expect(localStorage.getItem(LOCAL_GOOD_BACKUP_KEY)).not.toBeNull();
+  });
+});
+
+describe("backup diário", () => {
+  const backupWrites = () => h.setDoc.mock.calls.filter(([ref]) => String(ref.path).includes("/backups/"));
+
+  it("grava uma cópia do dia ao abrir com dados, e só uma por dia", async () => {
+    render(<App />);
+    await login(A);
+    await act(async () => { h.snap.ok(docWith("ZZPerfilA")); });
+    await waitFor(() => expect(backupWrites()).toHaveLength(1));
+    expect(backupWrites()[0][0].path).toMatch(new RegExp(`/backups/${todayStr()}$`));
+    await act(async () => { h.snap.ok(docWith("ZZPerfilA")); });
+    await act(async () => { await Promise.resolve(); });
+    expect(backupWrites()).toHaveLength(1);
+  });
+
+  it("se o backup falhar, o painel abre normalmente", async () => {
+    h.getDoc.mockRejectedValue(new Error("rede"));
+    render(<App />);
+    await login(A);
+    await act(async () => { h.snap.ok(docWith("ZZPerfilA")); });
+    await waitFor(() => expect(screen.getAllByText(/ZZPerfilA/).length).toBeGreaterThan(0));
+  });
+});
+
+describe("lembrete de exportar backup", () => {
+  it("avisa depois de 7 dias e some ao clicar em Depois", async () => {
+    localStorage.setItem(LAST_EXPORT_KEY, String(Date.now() - 10 * 24 * 60 * 60 * 1000));
+    render(<App />);
+    await login(A);
+    await act(async () => { h.snap.ok(docWith("ZZPerfilA")); });
+    await waitFor(() => expect(screen.getByText(/não exporta um backup/)).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Depois" }));
+    expect(screen.queryByText(/não exporta um backup/)).toBeNull();
+  });
+
+  it("não avisa quando exportou há pouco", async () => {
+    localStorage.setItem(LAST_EXPORT_KEY, String(Date.now() - 2 * 24 * 60 * 60 * 1000));
+    render(<App />);
+    await login(A);
+    await act(async () => { h.snap.ok(docWith("ZZPerfilA")); });
+    await waitFor(() => expect(screen.getAllByText(/ZZPerfilA/).length).toBeGreaterThan(0));
+    expect(screen.queryByText(/não exporta um backup/)).toBeNull();
   });
 });
