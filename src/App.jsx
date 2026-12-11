@@ -422,7 +422,7 @@ export default function App() {
 
       {tab === "cards" && <CardsTab data={viewData} month={month} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} paidStatements={data.paidStatements || {}} togglePaidStatement={togglePaidStatement} showToast={showToast} setData={setData} />}
       {tab === "investments" && <InvestmentsTab data={viewData} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} updateItem={updateItem} showToast={showToast} setData={setData} />}
-      {tab === "settings" && <SettingsTab data={data} setData={setData} showToast={showToast} skipNextSave={skipNextSave} setModal={setModal} db={db} appId={appId} contextTab={settingsContext} profileFilter={profileFilter} migrateData={migrateData} />}
+      {tab === "settings" && <SettingsTab data={data} setData={setData} showToast={showToast} skipNextSave={skipNextSave} setModal={setModal} db={db} appId={appId} contextTab={settingsContext} profileFilter={profileFilter} migrateData={migrateData} user={user} onSignOut={signOutUser} />}
     </div>
   );
 

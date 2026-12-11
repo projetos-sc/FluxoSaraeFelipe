@@ -5,7 +5,7 @@ import SettingsTab from "./SettingsCenter";
 import { migrateData } from "./dataConfig";
 
 function open(extra = {}) {
-  const f = { setData: vi.fn(), showToast: vi.fn(), setModal: vi.fn() };
+  const f = { setData: vi.fn(), showToast: vi.fn(), setModal: vi.fn(), onSignOut: vi.fn() };
   render(<SettingsTab data={sampleData()} skipNextSave={{ current: false }} db={null} appId="x" contextTab="dashboard" profileFilter="p1" migrateData={migrateData} {...f} {...extra} />);
   return f;
 }
@@ -64,5 +64,20 @@ describe("Ajustes: exportar backup", () => {
     fireEvent.click(screen.getByText("Exportar Backup"));
     expect(f.showToast).toHaveBeenCalledWith("Backup exportado");
     expect(localStorage.getItem("fluxo-casal-last-export")).not.toBeNull();
+  });
+});
+
+describe("Ajustes: conta", () => {
+  it("mostra o e-mail conectado e o botão Sair chama onSignOut", () => {
+    const f = open({ user: { email: "teste@exemplo.test" } });
+    expect(screen.getByText("Conta")).toBeTruthy();
+    expect(screen.getByText("Conectado como teste@exemplo.test")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sair" }));
+    expect(f.onSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("sem usuário, avisa que não há conta conectada", () => {
+    open({ user: null });
+    expect(screen.getByText("Sem conta conectada.")).toBeTruthy();
   });
 });

@@ -232,7 +232,9 @@ export default function SettingsTab({
   appId,
   contextTab = "dashboard",
   profileFilter = "all",
-  migrateData
+  migrateData,
+  user,
+  onSignOut
 }) {
   const fileRef = useRef(null);
   const profileName = (key) => (data.profiles || []).find((p) => p.key === key)?.name || key;
@@ -603,6 +605,14 @@ export default function SettingsTab({
                   <ProfileNameInput profile={p} onCommit={(name) => setData((prev) => ({ ...prev, profiles: (prev.profiles || []).map((x) => x.key === p.key ? { ...x, name } : x) }))} />
                 </label>
               ))}
+            </div>
+          </SettingCard>
+
+          <SettingCard className="p-6">
+            <p className="text-base font-bold mb-1">Conta</p>
+            <p className="text-xs mb-4 break-all" style={{ color: MUTED }}>{user?.email ? `Conectado como ${user.email}` : "Sem conta conectada."}</p>
+            <div className="flex flex-wrap gap-2">
+              <SettingBtn variant="danger" onClick={onSignOut}>Sair</SettingBtn>
             </div>
           </SettingCard>
 

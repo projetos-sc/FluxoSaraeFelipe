@@ -7,13 +7,14 @@ const h = vi.hoisted(() => ({
   snap: null,
   setDoc: vi.fn(async () => {}),
   getDoc: vi.fn(async () => ({ exists: () => false })),
+  signOut: vi.fn(async () => {}),
 }));
 
 vi.mock("firebase/auth", () => ({
   onAuthStateChanged: (_a, cb) => { h.authCb = cb; return () => {}; },
   signInWithPopup: vi.fn(),
   signInWithRedirect: vi.fn(),
-  signOut: vi.fn(async () => {}),
+  signOut: h.signOut,
   getAuth: vi.fn(),
   GoogleAuthProvider: class { setCustomParameters() {} },
 }));
@@ -168,5 +169,19 @@ describe("lembrete de exportar backup", () => {
     await act(async () => { h.snap.ok(docWith("ZZPerfilA")); });
     await waitFor(() => expect(screen.getAllByText(/ZZPerfilA/).length).toBeGreaterThan(0));
     expect(screen.queryByText(/não exporta um backup/)).toBeNull();
+  });
+});
+
+describe("Conta em Ajustes", () => {
+  it("mostra o e-mail e o botão Sair encerra a sessão", async () => {
+    localStorage.setItem(LAST_EXPORT_KEY, String(Date.now() - 10 * 24 * 60 * 60 * 1000));
+    h.signOut.mockClear();
+    render(<App />);
+    await login(A);
+    await act(async () => { h.snap.ok(docWith("ZZPerfilA")); });
+    fireEvent.click(await screen.findByRole("button", { name: "Exportar agora" }));
+    expect(await screen.findByText("Conectado como a@exemplo.test")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sair" }));
+    await waitFor(() => expect(h.signOut).toHaveBeenCalledTimes(1));
   });
 });
