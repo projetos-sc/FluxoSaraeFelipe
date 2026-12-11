@@ -1,0 +1,56 @@
+import {
+  doc, collection, getDocFromServer, getDocsFromServer, onSnapshot, writeBatch, FieldPath, deleteField,
+} from "firebase/firestore";
+
+const BATCH_SIZE = 400;
+
+export function createCloudStore({ db, appId, deps = {} }) {
+  const d = { doc, collection, getDocFromServer, getDocsFromServer, onSnapshot, writeBatch, FieldPath, deleteField, ...deps };
+  const base = ["artifacts", appId, "public", "data", "v2"];
+  const colRef = () => d.collection(db, ...base);
+  const docRef = (id) => d.doc(db, ...base, id);
+
+  return {
+    // Lê o marcador direto do servidor; erro de rede propaga (nunca vira "não existe").
+    async readMarker() {
+      const snap = await d.getDocFromServer(docRef("meta"));
+      return snap.exists() ? snap.data() : null;
+    },
+
+    async loadAll() {
+      const snap = await d.getDocsFromServer(colRef());
+      return new Map(snap.docs.map((s) => [s.id, s.data()]));
+    },
+
+    subscribe({ onChanges, onError }) {
+      return d.onSnapshot(
+        colRef(),
+        (snap) => {
+          const changes = snap.docChanges().map((c) => ({
+            docId: c.doc.id,
+            content: c.doc.data(),
+            removed: c.type === "removed",
+          }));
+          onChanges(changes, {
+            fromCache: !!snap.metadata?.fromCache,
+            hasPendingWrites: !!snap.metadata?.hasPendingWrites,
+          });
+        },
+        (err) => onError?.(err),
+      );
+    },
+
+    // Cada operação grava um único campo (mergeFields), então itens diferentes nunca se sobrescrevem.
+    async commit(ops) {
+      for (let i = 0; i < ops.length; i += BATCH_SIZE) {
+        const batch = d.writeBatch(db);
+        for (const op of ops.slice(i, i + BATCH_SIZE)) {
+          const [section, key] = op.path;
+          const value = op.remove ? d.deleteField() : op.value;
+          batch.set(docRef(op.docId), { [section]: { [key]: value } }, { mergeFields: [new d.FieldPath(section, key)] });
+        }
+        await batch.commit();
+      }
+    },
+  };
+}
