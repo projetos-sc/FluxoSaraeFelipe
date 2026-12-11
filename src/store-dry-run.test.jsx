@@ -40,9 +40,9 @@ describe("Ajustes: simular migração", () => {
     expect(screen.getByText(/cards: item sem identificador/)).toBeTruthy();
   });
 
-  it("não existe botão de migrar de verdade nesta etapa", () => {
+  it("'Migrar agora' não existe antes da simulação", () => {
     open(sampleData());
-    expect(screen.queryByText(/Migrar agora/)).toBeNull();
+    expect(screen.queryByText("Migrar agora")).toBeNull();
   });
 
   it("usa as cores do tema (superfície, borda e texto), para funcionar no tema escuro", () => {

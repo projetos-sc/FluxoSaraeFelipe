@@ -5,7 +5,7 @@ export function createFakeFirestore() {
   const docs = new Map(); // docId -> conteúdo
   const listeners = new Set();
   const stats = { commits: 0, ops: 0 };
-  const fake = { db: { fake: true }, docs, stats, offline: false, deps: null };
+  const fake = { db: { fake: true }, docs, stats, offline: false, fromCache: false, deps: null };
 
   const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
   const idOf = (path) => path[path.length - 1];
@@ -29,7 +29,7 @@ export function createFakeFirestore() {
   }
 
   const snapshotOf = (changes, hasPendingWrites) => ({
-    metadata: { fromCache: false, hasPendingWrites },
+    metadata: { fromCache: fake.fromCache, hasPendingWrites },
     docChanges: () => changes.map(([type, id]) => ({ type, doc: { id, data: () => clone(docs.get(id)) } })),
   });
 
@@ -38,6 +38,10 @@ export function createFakeFirestore() {
     deleteField: () => DELETE,
     collection: (_db, ...path) => ({ type: "col", path }),
     doc: (_db, ...path) => ({ type: "doc", path, id: idOf(path) }),
+    deleteDoc: async (ref) => {
+      if (fake.offline) throw Object.assign(new Error("offline"), { code: "unavailable" });
+      docs.delete(ref.id);
+    },
     getDocFromServer: async (ref) => {
       if (fake.offline) throw Object.assign(new Error("offline"), { code: "unavailable" });
       const c = docs.get(ref.id);
@@ -71,6 +75,7 @@ export function createFakeFirestore() {
     },
     onSnapshot: (_col, next, error) => {
       const l = {
+        error,
         deliver: (changes, pending) => next(snapshotOf([...changes.entries()].map(([id, type]) => [type, id]), pending)),
       };
       listeners.add(l);
@@ -79,6 +84,9 @@ export function createFakeFirestore() {
     },
   };
 
+  // Simula um erro entregue a quem escuta (ex.: permission-denied).
+  fake.emitError = (err) => { for (const l of listeners) l.error?.(err); };
+
   // Simula outro aparelho gravando um campo (sem "gravação pendente" para quem escuta).
   fake.remoteSet = (docId, segments, value) => {
     const existed = docs.has(docId);
@@ -86,6 +94,12 @@ export function createFakeFirestore() {
     applyField(content, segments, value === undefined ? DELETE : value);
     docs.set(docId, content);
     for (const l of listeners) l.deliver(new Map([[docId, existed ? "modified" : "added"]]), false);
+  };
+  // Simula outro aparelho apagando um documento inteiro (ex.: o marcador "meta" na volta ao formato antigo).
+  fake.remoteDeleteDoc = (docId) => {
+    if (!docs.has(docId)) return;
+    docs.delete(docId);
+    for (const l of listeners) l.deliver(new Map([[docId, "removed"]]), false);
   };
   fake.seed = (docId, content) => { docs.set(docId, clone(content)); };
   return fake;

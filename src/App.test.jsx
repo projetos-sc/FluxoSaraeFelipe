@@ -7,7 +7,9 @@ const h = vi.hoisted(() => ({
   snap: null,
   setDoc: vi.fn(async () => {}),
   getDoc: vi.fn(async () => ({ exists: () => false })),
+  getDocFromServer: vi.fn(async () => ({ exists: () => false })),
   signOut: vi.fn(async () => {}),
+  clearCache: vi.fn(async () => false),
 }));
 
 vi.mock("firebase/auth", () => ({
@@ -22,23 +24,30 @@ vi.mock("firebase/firestore", () => ({
   doc: (...a) => ({ path: a.slice(1).join("/") }),
   setDoc: h.setDoc,
   getDoc: h.getDoc,
+  getDocFromServer: h.getDocFromServer,
+  getDocsFromServer: vi.fn(async () => ({ docs: [] })),
+  writeBatch: vi.fn(),
+  FieldPath: class { constructor(...s) { this.s = s; } },
+  deleteField: () => ({}),
   collection: (...a) => ({ path: a.slice(1).join("/") }),
   getDocs: vi.fn(async () => ({ docs: [] })),
   deleteDoc: vi.fn(async () => {}),
   onSnapshot: vi.fn((ref, ok, err) => { h.snap = { ok, err }; return () => {}; }),
   getFirestore: vi.fn(),
 }));
-vi.mock("./lib/firebase", () => ({ auth: { id: "a" }, db: { id: "d" }, appId: "teste", LEGACY_APP_IDS: [] }));
+vi.mock("./lib/firebase", () => ({ auth: { id: "a" }, db: { id: "d" }, appId: "teste", LEGACY_APP_IDS: [], clearFirestoreCache: h.clearCache }));
 
 import App from "./App";
 import { DEFAULT_STATE } from "./dataConfig";
 import { LOCAL_GOOD_BACKUP_KEY } from "./lib/localBackup";
 import { todayStr } from "./lib/dates";
 import { LAST_EXPORT_KEY } from "./lib/exportReminder";
+import { toDocs } from "./lib/store/schema";
+import { migrateData } from "./dataConfig";
 
 const A = { email: "a@exemplo.test", uid: "uA", isAnonymous: false };
 const B = { email: "b@exemplo.test", uid: "uB", isAnonymous: false };
-const login = (u) => act(() => { h.authCb(u); });
+const login = async (u) => { await act(async () => { h.authCb(u); }); };
 
 function docWith(profileName, withTx = true) {
   const data = {
@@ -53,6 +62,7 @@ const missing = (fromCache) => ({ exists: () => false, data: () => undefined, me
 beforeEach(() => {
   h.authCb = null; h.snap = null;
   h.setDoc.mockClear(); h.getDoc.mockReset(); h.getDoc.mockResolvedValue({ exists: () => false });
+  h.getDocFromServer.mockReset(); h.getDocFromServer.mockResolvedValue({ exists: () => false });
   localStorage.clear();
 });
 afterEach(() => vi.useRealTimers());
@@ -65,6 +75,23 @@ describe("carga sem rede", () => {
     await act(async () => { h.snap.ok(missing(true)); });
     expect(h.setDoc).not.toHaveBeenCalled();
     expect(screen.queryByText(/ZZLocal/)).toBeNull();
+  });
+
+  it("documento EXISTENTE vindo do cache (possivelmente velho) não vira dado nem escrita", async () => {
+    render(<App />);
+    await login(A);
+    const doc = docWith("ZZDoCache");
+    await act(async () => { h.snap.ok({ ...doc, metadata: { fromCache: true } }); });
+    expect(screen.queryByText(/ZZDoCache/)).toBeNull();
+    expect(h.setDoc).not.toHaveBeenCalled();
+  });
+
+  it("o mesmo documento vindo do servidor depois do cache é carregado", async () => {
+    render(<App />);
+    await login(A);
+    await act(async () => { h.snap.ok({ ...docWith("ZZDoServidor"), metadata: { fromCache: true } }); });
+    await act(async () => { h.snap.ok(docWith("ZZDoServidor")); });
+    await waitFor(() => expect(screen.getAllByText(/ZZDoServidor/).length).toBeGreaterThan(0));
   });
 
   it("sem resposta do servidor em 15 s mostra erro com Tentar de novo", async () => {
@@ -110,6 +137,22 @@ describe("backups locais", () => {
     seed();
     await login(null);
     expect(localStorage.getItem(LOCAL_GOOD_BACKUP_KEY)).toBeNull();
+  });
+
+  it("sair também apaga o cache do Firestore neste aparelho", async () => {
+    h.clearCache.mockClear();
+    render(<App />);
+    await login(A);
+    expect(h.clearCache).not.toHaveBeenCalled();
+    await login(null);
+    expect(h.clearCache).toHaveBeenCalledTimes(1);
+  });
+
+  it("abrir o app sem sessão não apaga o cache do Firestore", async () => {
+    h.clearCache.mockClear();
+    render(<App />);
+    await login(null);
+    expect(h.clearCache).not.toHaveBeenCalled();
   });
 
   it("trocar de conta apaga os backups da anterior", async () => {
@@ -183,5 +226,62 @@ describe("Conta em Ajustes", () => {
     expect(await screen.findByText("Conectado como a@exemplo.test")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Sair" }));
     await waitFor(() => expect(h.signOut).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("formato de armazenamento", () => {
+  const cloudChanges = (name) => {
+    const data = migrateData({
+      profiles: [{ key: "p1", name }, { key: "p2", name: "Sara" }, { key: "p3", name: "Outros" }],
+      transactions: [{ id: "t1", profileKey: "p1", date: "2026-12-05", description: "Salário", category: "Salário", direction: "in", amount: 5000, status: "received", bank: "Carteira" }],
+    });
+    const changes = [...toDocs(data)].map(([id, content]) => ({ type: "added", doc: { id, data: () => content } }));
+    return { docChanges: () => changes, metadata: { fromCache: false, hasPendingWrites: false } };
+  };
+
+  it("com marcador no servidor usa o formato novo e não escreve no documento antigo", async () => {
+    h.getDocFromServer.mockResolvedValue({ exists: () => true, data: () => ({ version: 2 }) });
+    render(<App />);
+    await login(A);
+    await waitFor(() => expect(h.snap).not.toBeNull());
+    await act(async () => { h.snap.ok(cloudChanges("ZZNuvemNova")); });
+    expect((await screen.findAllByText(/ZZNuvemNova/)).length).toBeGreaterThan(0);
+    const touched = [...h.setDoc.mock.calls, ...h.getDoc.mock.calls].map((c) => c[0]?.path || "");
+    expect(touched.some((p) => p.includes("finances"))).toBe(false);
+  });
+
+  it("sem marcador usa o formato antigo (lê o documento único)", async () => {
+    render(<App />);
+    await login(A);
+    await waitFor(() => expect(h.snap).not.toBeNull());
+    await act(async () => { h.snap.ok(docWith("ZZAntigo")); });
+    expect((await screen.findAllByText(/ZZAntigo/)).length).toBeGreaterThan(0);
+  });
+
+  it("falha de rede ao ler o marcador: tela de erro, nada é lido nem gravado", async () => {
+    h.getDocFromServer.mockRejectedValue(Object.assign(new Error("offline"), { code: "unavailable" }));
+    render(<App />);
+    await login(A);
+    expect(await screen.findByText(/Não foi possível carregar seus dados/)).toBeTruthy();
+    expect(h.snap).toBeNull();
+    expect(h.setDoc).not.toHaveBeenCalled();
+  });
+
+  it("formato novo: apagar o único lançamento funciona e Desfazer traz de volta", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-15T12:00:00-03:00"));
+    h.getDocFromServer.mockResolvedValue({ exists: () => true, data: () => ({ version: 2 }) });
+    render(<App />);
+    await login(A);
+    await waitFor(() => expect(h.snap).not.toBeNull());
+    await act(async () => { h.snap.ok(cloudChanges("ZZUndo")); });
+    fireEvent.click((await screen.findAllByText("Lançamentos"))[0]);
+    fireEvent.click(await screen.findByTitle("Excluir lançamento"));
+    fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
+    expect(await screen.findByText("Item apagado")).toBeTruthy();
+    expect(screen.queryByTitle("Excluir lançamento")).toBeNull();
+    expect(screen.queryByText("Alteração bloqueada para proteger seus dados.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    expect(await screen.findByTitle("Excluir lançamento")).toBeTruthy();
   });
 });
