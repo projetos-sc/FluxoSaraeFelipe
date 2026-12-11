@@ -40,6 +40,13 @@ export function createCloudStore({ db, appId, deps = {} }) {
       );
     },
 
+    // Grava (ou completa) o marcador "meta"; é sempre o ÚLTIMO passo de uma migração.
+    async writeMarker(content) {
+      const batch = d.writeBatch(db);
+      batch.set(docRef("meta"), content, { mergeFields: Object.keys(content).map((k) => new d.FieldPath(k)) });
+      await batch.commit();
+    },
+
     // Cada operação grava um único campo (mergeFields), então itens diferentes nunca se sobrescrevem.
     async commit(ops) {
       for (let i = 0; i < ops.length; i += BATCH_SIZE) {
