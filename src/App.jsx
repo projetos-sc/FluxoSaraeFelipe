@@ -17,7 +17,7 @@ import { migrateData } from "./dataConfig";
 import { withCardStatements, toggleStatementPaid } from "./lib/cards";
 import { onAuthStateChanged } from 'firebase/auth';
 import { clearLocalBackups } from "./lib/localBackup";
-import { auth, db, appId } from "./lib/firebase";
+import { auth, db, appId, clearFirestoreCache } from "./lib/firebase";
 import { useStoreMode } from "./lib/store/useStoreMode";
 import { useLegacyData } from "./lib/store/useLegacyData";
 import { useCloudData } from "./lib/store/useCloudData";
@@ -128,7 +128,11 @@ export default function App() {
       const next = u && !u.isAnonymous ? u : null;
       if (u && u.isAnonymous) signOutUser().catch(() => {});
       // Saiu ou trocou de conta neste aparelho: as cópias locais da conta anterior não ficam.
-      if (prevUidRef.current && prevUidRef.current !== (next ? next.uid : null)) clearLocalBackups();
+      if (prevUidRef.current && prevUidRef.current !== (next ? next.uid : null)) {
+        clearLocalBackups();
+        // O cache do Firestore também sai do aparelho; ele encerra o Firestore, então a página recarrega.
+        clearFirestoreCache().then((cleared) => { if (cleared) window.location.reload(); }).catch(() => {});
+      }
       prevUidRef.current = next ? next.uid : null;
       setUser(next);
       setAccessDenied(false); setAuthChecked(true);

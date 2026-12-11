@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   getDoc: vi.fn(async () => ({ exists: () => false })),
   getDocFromServer: vi.fn(async () => ({ exists: () => false })),
   signOut: vi.fn(async () => {}),
+  clearCache: vi.fn(async () => false),
 }));
 
 vi.mock("firebase/auth", () => ({
@@ -34,7 +35,7 @@ vi.mock("firebase/firestore", () => ({
   onSnapshot: vi.fn((ref, ok, err) => { h.snap = { ok, err }; return () => {}; }),
   getFirestore: vi.fn(),
 }));
-vi.mock("./lib/firebase", () => ({ auth: { id: "a" }, db: { id: "d" }, appId: "teste", LEGACY_APP_IDS: [] }));
+vi.mock("./lib/firebase", () => ({ auth: { id: "a" }, db: { id: "d" }, appId: "teste", LEGACY_APP_IDS: [], clearFirestoreCache: h.clearCache }));
 
 import App from "./App";
 import { DEFAULT_STATE } from "./dataConfig";
@@ -119,6 +120,22 @@ describe("backups locais", () => {
     seed();
     await login(null);
     expect(localStorage.getItem(LOCAL_GOOD_BACKUP_KEY)).toBeNull();
+  });
+
+  it("sair também apaga o cache do Firestore neste aparelho", async () => {
+    h.clearCache.mockClear();
+    render(<App />);
+    await login(A);
+    expect(h.clearCache).not.toHaveBeenCalled();
+    await login(null);
+    expect(h.clearCache).toHaveBeenCalledTimes(1);
+  });
+
+  it("abrir o app sem sessão não apaga o cache do Firestore", async () => {
+    h.clearCache.mockClear();
+    render(<App />);
+    await login(null);
+    expect(h.clearCache).not.toHaveBeenCalled();
   });
 
   it("trocar de conta apaga os backups da anterior", async () => {
