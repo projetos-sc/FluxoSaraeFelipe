@@ -1,8 +1,9 @@
 import { doc, collection, getDoc, setDoc, getDocs, deleteDoc } from "firebase/firestore";
 import { clonePersistedData, hasMeaningfulUserData } from "./localBackup";
+import { DATE_ID } from "./backupIds";
 
 export const BACKUP_KEEP = 30;
-const DATE_ID = /^\d{4}-\d{2}-\d{2}$/;
+export { DATE_ID };
 const DEFAULT_DEPS = { doc, collection, getDoc, setDoc, getDocs, deleteDoc };
 
 /**

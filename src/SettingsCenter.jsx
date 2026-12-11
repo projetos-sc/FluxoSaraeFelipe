@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Plus, Pencil, Trash2, Check, X, Upload, Download } from "lucide-react";
-import { doc, getDoc } from "firebase/firestore";
 import { todayStr } from "./lib/dates";
 import { parseDecimal } from "./lib/format";
 import CardRemoveDialog from "./components/CardRemoveDialog";
 import { cardStatementStartMonth } from "./lib/cards";
 import { markExported } from "./lib/exportReminder";
+import { listDailyBackups, restoreWithSafety } from "./lib/restore";
 
 const MUTED = "var(--c-muted, #6E6E63)";
 const INK = "var(--c-ink, #1E251D)";
@@ -404,31 +404,52 @@ export default function SettingsTab({
     showToast("Backup exportado");
   };
 
+  const [dailyList, setDailyList] = useState(null); // null = fechado
+  const [restoring, setRestoring] = useState(false);
+
+  // Toda substituição de dados guarda antes o estado atual; se isso falhar, nada é alterado.
+  const safeRestore = async (restored, reason, okMessage) => {
+    const apply = (value) => { skipNextSave.current = false; setData(value); };
+    if (!db) { apply(restored); showToast(okMessage); return; }
+    setRestoring(true);
+    try {
+      await restoreWithSafety({ db, appId, currentData: data, restoredData: restored, reason, apply });
+      showToast(okMessage);
+    } catch (e) {
+      showToast("Não foi possível guardar a cópia de segurança. Nada foi alterado.");
+    } finally { setRestoring(false); }
+  };
+
   const importData = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const r = new FileReader();
     r.onload = () => {
-      try {
-        skipNextSave.current = false;
-        setData(migrateData ? migrateData(JSON.parse(r.result)) : JSON.parse(r.result));
-        showToast("Backup importado");
-      } catch (e2) { showToast("Arquivo inválido"); }
+      let restored;
+      try { const parsed = JSON.parse(r.result); restored = migrateData ? migrateData(parsed) : parsed; }
+      catch (e2) { showToast("Arquivo inválido"); return; }
+      if (!window.confirm("Substituir TODOS os dados atuais pelos deste arquivo? Os dados atuais serão substituídos; uma cópia de segurança deles é guardada antes.")) return;
+      safeRestore(restored, "arquivo", "Backup importado. O estado anterior ficou guardado.");
     };
     r.readAsText(file);
     e.target.value = "";
   };
 
-  const restoreCloud = async () => {
-    if (!db) return;
+  const openDailyList = async () => {
+    if (!db) return showToast("Sem conexão com a nuvem");
     try {
-      const ref = doc(db, "artifacts", appId, "public", "data", "finances", "shared_state_backup_weekly");
-      const snap = await getDoc(ref);
-      if (!snap.exists()) return showToast("Sem backup na nuvem");
-      skipNextSave.current = false;
-      setData(migrateData ? migrateData(snap.data()) : snap.data());
-      showToast("Nuvem restaurada");
-    } catch (e) { showToast("Erro na nuvem"); }
+      const list = await listDailyBackups({ db, appId });
+      if (!list.length) { setDailyList(null); return showToast("Ainda não há cópias diárias"); }
+      setDailyList(list);
+    } catch (e) { showToast("Não foi possível listar as cópias"); }
+  };
+
+  const restoreDaily = async (b) => {
+    const [y, m, d] = b.date.split("-");
+    const br = `${d}/${m}/${y}`;
+    if (!window.confirm(`Restaurar a cópia de ${br} (${b.transactions} lançamentos)? Os dados atuais serão substituídos; uma cópia de segurança deles é guardada antes.`)) return;
+    setDailyList(null);
+    await safeRestore(migrateData ? migrateData(b.data) : b.data, "diaria", `Cópia de ${br} restaurada. O estado anterior ficou guardado.`);
   };
 
   const catalogPanel = (key, scope, title, subtitle, merge = true) => {
@@ -587,13 +608,25 @@ export default function SettingsTab({
 
           <SettingCard className="p-6">
             <p className="text-base font-bold mb-1">Backup de Dados</p>
-            <p className="text-xs mb-4" style={{ color: MUTED }}>Exportação local e restauração da cópia semanal da nuvem.</p>
+            <p className="text-xs mb-4" style={{ color: MUTED }}>Exporte o JSON, restaure uma das últimas 30 cópias diárias ou importe um arquivo. Antes de substituir os dados, o estado atual é guardado.</p>
             <div className="flex flex-wrap gap-2">
               <SettingBtn onClick={exportData}><Download size={16} /> Exportar Backup</SettingBtn>
-              <SettingBtn variant="ghost" onClick={restoreCloud}><Upload size={16} /> Restaurar Nuvem</SettingBtn>
-              <SettingBtn variant="ghost" onClick={() => fileRef.current?.click()}><Upload size={16} /> Restaurar Arquivo</SettingBtn>
+              <SettingBtn variant="ghost" disabled={restoring} onClick={openDailyList}><Upload size={16} /> Restaurar cópia diária</SettingBtn>
+              <SettingBtn variant="ghost" disabled={restoring} onClick={() => fileRef.current?.click()}><Upload size={16} /> Restaurar Arquivo</SettingBtn>
               <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={importData} />
             </div>
+            {dailyList && (
+              <div className="mt-4 space-y-2">
+                <p className="text-xs font-bold" style={{ color: MUTED }}>Escolha a cópia que quer restaurar:</p>
+                <div className="flex flex-col gap-2 max-h-64 overflow-y-auto">
+                  {dailyList.map((b) => {
+                    const [y, m, d] = b.date.split("-");
+                    return <SettingBtn key={b.date} variant="ghost" disabled={restoring} onClick={() => restoreDaily(b)}>{`Restaurar ${d}/${m}/${y} · ${b.transactions} lançamentos · ${b.cards} cartões`}</SettingBtn>;
+                  })}
+                </div>
+                <SettingBtn variant="ghost" onClick={() => setDailyList(null)}>Fechar lista</SettingBtn>
+              </div>
+            )}
           </SettingCard>
 
           <SettingCard className="p-6">
