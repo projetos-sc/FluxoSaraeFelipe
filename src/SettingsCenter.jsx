@@ -235,7 +235,8 @@ export default function SettingsTab({
   profileFilter = "all",
   migrateData,
   user,
-  onSignOut
+  onSignOut,
+  storeMode = "legacy"
 }) {
   const fileRef = useRef(null);
   const profileName = (key) => (data.profiles || []).find((p) => p.key === key)?.name || key;
@@ -650,7 +651,7 @@ export default function SettingsTab({
             </div>
           </SettingCard>
 
-          <StoreMigrationCard data={data} />
+          <StoreMigrationCard data={data} db={db} appId={appId} storeMode={storeMode} />
         </div>
       </div>
     </div>

@@ -1,11 +1,11 @@
 import {
-  doc, collection, getDocFromServer, getDocsFromServer, onSnapshot, writeBatch, FieldPath, deleteField,
+  doc, collection, getDocFromServer, getDocsFromServer, onSnapshot, writeBatch, FieldPath, deleteField, deleteDoc,
 } from "firebase/firestore";
 
 const BATCH_SIZE = 400;
 
 export function createCloudStore({ db, appId, deps = {} }) {
-  const d = { doc, collection, getDocFromServer, getDocsFromServer, onSnapshot, writeBatch, FieldPath, deleteField, ...deps };
+  const d = { doc, collection, getDocFromServer, getDocsFromServer, onSnapshot, writeBatch, FieldPath, deleteField, deleteDoc, ...deps };
   const base = ["artifacts", appId, "public", "data", "v2"];
   const colRef = () => d.collection(db, ...base);
   const docRef = (id) => d.doc(db, ...base, id);
@@ -45,6 +45,11 @@ export function createCloudStore({ db, appId, deps = {} }) {
       const batch = d.writeBatch(db);
       batch.set(docRef("meta"), content, { mergeFields: Object.keys(content).map((k) => new d.FieldPath(k)) });
       await batch.commit();
+    },
+
+    // Remove o marcador: é o ÚLTIMO passo de "voltar ao formato antigo".
+    async removeMarker() {
+      await d.deleteDoc(docRef("meta"));
     },
 
     // Cada operação grava um único campo (mergeFields), então itens diferentes nunca se sobrescrevem.

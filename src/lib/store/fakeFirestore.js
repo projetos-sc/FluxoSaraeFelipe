@@ -38,6 +38,10 @@ export function createFakeFirestore() {
     deleteField: () => DELETE,
     collection: (_db, ...path) => ({ type: "col", path }),
     doc: (_db, ...path) => ({ type: "doc", path, id: idOf(path) }),
+    deleteDoc: async (ref) => {
+      if (fake.offline) throw Object.assign(new Error("offline"), { code: "unavailable" });
+      docs.delete(ref.id);
+    },
     getDocFromServer: async (ref) => {
       if (fake.offline) throw Object.assign(new Error("offline"), { code: "unavailable" });
       const c = docs.get(ref.id);

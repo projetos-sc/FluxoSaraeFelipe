@@ -1,9 +1,11 @@
-import { doc, setDoc } from "firebase/firestore";
+import { doc, getDocFromServer } from "firebase/firestore";
+import { migrateData } from "../../dataConfig";
 import { KINDS, toDocs, fromDocs, SchemaError, docSizeBytes } from "./schema";
 import { diffDocs, stable } from "./diff";
 import { createCloudStore } from "./cloudStore";
 import { toCents, fromCents } from "../money";
 import { clonePersistedData } from "../localBackup";
+import { saveSafetyCopy as defaultSaveSafetyCopy } from "../restore";
 
 const MAX_DOC_BYTES = 900 * 1024; // folga sobre o limite de 1 MB do Firestore
 
@@ -97,23 +99,23 @@ export function planMigration(legacyData) {
   return { docs, report: { ok: errors.length === 0, counts, sumsCents, docCount: docs.size, maxDocBytes, errors } };
 }
 
-async function defaultSafetyCopy({ db, appId, data, reason, now = new Date() }) {
-  const id = `antes-${reason}-${now.toISOString().replace(/[:.]/g, "-")}`;
-  await setDoc(doc(db, "artifacts", appId, "public", "data", "backups", id), {
-    kind: "safety", reason, savedAt: now.toISOString(), data: clonePersistedData(data),
-  });
-  return id;
-}
-
 // Migra o estado atual para o formato novo. Nunca toca no documento antigo (finances/shared_state).
 export async function runMigration({ db, appId, currentData, deps = {} }) {
   const store = createCloudStore({ db, appId, deps: deps.cloudDeps });
-  const saveSafetyCopy = deps.saveSafetyCopy || defaultSafetyCopy;
+  const saveSafetyCopy = deps.saveSafetyCopy || defaultSaveSafetyCopy;
 
   if (await store.readMarker()) throw new Error("Os dados já estão no formato novo.");
 
   const { docs, report } = planMigration(currentData);
   if (!report.ok) throw new MigrationError("A simulação encontrou problemas; nada foi gravado.", report);
+
+  // Se outro aparelho mexeu no documento antigo desde que esta tela carregou, a migração perderia essa mudança.
+  if (deps.readLegacy) {
+    const fresh = await deps.readLegacy();
+    if (fresh && stable(summarize(fresh)) !== stable(summarize(currentData))) {
+      throw new MigrationError("Os dados mudaram em outro aparelho. Recarregue o app e simule de novo antes de migrar.", report);
+    }
+  }
 
   await saveSafetyCopy({ db, appId, data: currentData, reason: "migracao" });
   // Compara com o que já existe em v2 (de uma tentativa anterior), para remover o que sobrou.
@@ -127,4 +129,10 @@ export async function runMigration({ db, appId, currentData, deps = {} }) {
 
   await store.writeMarker({ version: 2, migratedAt: new Date().toISOString(), report });
   return report;
+}
+
+// Lê o documento antigo direto do servidor, para conferir se mudou desde que a tela carregou.
+export async function readLegacyData({ db, appId }) {
+  const snap = await getDocFromServer(doc(db, "artifacts", appId, "public", "data", "finances", "shared_state"));
+  return snap.exists() ? migrateData(snap.data()) : null;
 }
