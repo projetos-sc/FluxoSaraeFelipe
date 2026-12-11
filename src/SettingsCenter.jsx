@@ -5,6 +5,7 @@ import { todayStr } from "./lib/dates";
 import { parseDecimal } from "./lib/format";
 import CardRemoveDialog from "./components/CardRemoveDialog";
 import { cardStatementStartMonth } from "./lib/cards";
+import { markExported } from "./lib/exportReminder";
 
 const MUTED = "var(--c-muted, #6E6E63)";
 const INK = "var(--c-ink, #1E251D)";
@@ -399,6 +400,7 @@ export default function SettingsTab({
     a.download = "backup-" + todayStr() + ".json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    markExported();
     showToast("Backup exportado");
   };
 

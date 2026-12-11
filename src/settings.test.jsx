@@ -54,3 +54,15 @@ describe("Ajustes: mês de início das faturas automáticas", () => {
     expect(screen.getByLabelText(NAME).value).toBe("2027-02");
   });
 });
+
+describe("Ajustes: exportar backup", () => {
+  it("registra a data da exportação para o lembrete semanal", () => {
+    localStorage.clear();
+    URL.createObjectURL = vi.fn(() => "blob:teste");
+    URL.revokeObjectURL = vi.fn();
+    const f = open();
+    fireEvent.click(screen.getByText("Exportar Backup"));
+    expect(f.showToast).toHaveBeenCalledWith("Backup exportado");
+    expect(localStorage.getItem("fluxo-casal-last-export")).not.toBeNull();
+  });
+});
