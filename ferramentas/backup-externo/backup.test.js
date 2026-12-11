@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildBackup, brasiliaDate, backupFileNames } from "./backup.mjs";
+import viteConfig from "./vite.config.mjs";
 import { sampleData } from "../../src/test/fixtures";
 import { toDocs } from "../../src/lib/store/schema";
 import { clonePersistedData } from "../../src/lib/localBackup";
@@ -61,3 +62,13 @@ describe("backup externo: datas e nomes", () => {
     expect(backupFileNames("2026-12-11")).toEqual({ app: "backup-2026-12-11.json", raw: "bruto-2026-12-11.json" });
   });
 });
+
+describe("backup externo: isolamento do site", () => {
+  // No repositório privado a ferramenta fica dentro de uma cópia do site, cujo postcss.config.js exige o tailwindcss,
+  // e só as dependências da ferramenta são instaladas. Sem este PostCSS inline, o vite-node tenta carregar a
+  // configuração do site e a rotina falha ("Cannot find module 'tailwindcss'"), às vezes só na primeira execução.
+  it("o vite-node da ferramenta usa um PostCSS inline e nunca procura o postcss.config.js do site", () => {
+    expect(viteConfig.css.postcss).toEqual({ plugins: [] });
+  });
+});
+
