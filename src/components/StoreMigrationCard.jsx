@@ -3,6 +3,12 @@ import { planMigration } from "../lib/store/migrate";
 import { fmtCurrency } from "../lib/format";
 
 const MUTED = "var(--c-muted, #6E6E63)";
+const INK = "var(--c-ink, #1E251D)";
+const SURFACE = "var(--c-surface, #FFFFFF)";
+const BORDER = "var(--c-border, #E2DFD2)";
+const BORDER_SOFT = "var(--c-border-soft, #D1CEC0)";
+const INCOME = "var(--c-income, #2F6B4C)";
+const EXPENSE = "var(--c-expense, #9C3A27)";
 const LABELS = [
   ["transactions", "Lançamentos"],
   ["cards", "Cartões"],
@@ -16,7 +22,7 @@ export default function StoreMigrationCard({ data }) {
   const [report, setReport] = useState(null);
 
   return (
-    <div className="p-6 rounded-2xl border" style={{ backgroundColor: "var(--c-card, #fff)", borderColor: "var(--c-border-soft, #E6E2D6)" }}>
+    <div className="p-6 rounded-2xl border" style={{ backgroundColor: SURFACE, borderColor: BORDER, color: INK }}>
       <p className="text-base font-bold mb-1">Novo formato de armazenamento</p>
       <p className="text-xs mb-4" style={{ color: MUTED }}>
         Confere, sem gravar nada, se seus dados cabem no formato novo (sem o limite de 1 MB).
@@ -24,7 +30,7 @@ export default function StoreMigrationCard({ data }) {
       <button
         onClick={() => setReport(planMigration(data).report)}
         className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold cursor-pointer shadow-sm"
-        style={{ backgroundColor: "transparent", border: "1px solid var(--c-border-soft, #E6E2D6)" }}
+        style={{ backgroundColor: "transparent", color: INK, border: "1px solid " + BORDER_SOFT }}
       >
         Simular migração
       </button>
@@ -32,10 +38,10 @@ export default function StoreMigrationCard({ data }) {
       {report && (
         <div className="mt-4 text-xs space-y-3" role="status">
           {report.ok ? (
-            <p className="font-bold" style={{ color: "var(--c-income, #2F6B4F)" }}>Tudo conferido</p>
+            <p className="font-bold" style={{ color: INCOME }}>Tudo conferido</p>
           ) : (
             <div>
-              <p className="font-bold" style={{ color: "var(--c-expense, #B3452F)" }}>Encontramos problemas. Nada foi alterado.</p>
+              <p className="font-bold" style={{ color: EXPENSE }}>Encontramos problemas. Nada foi alterado.</p>
               <ul className="list-disc pl-5 mt-1">
                 {report.errors.map((e, i) => (
                   <li key={i}>{e.kind}{e.key ? ` (${e.key})` : ""}: {e.reason}</li>
