@@ -13,12 +13,14 @@ import { currentMonthStr, addMonths, todayStr } from "./lib/dates";
 import { runDailyBackup } from "./lib/dailyBackup";
 import { shouldRemindExport, markReminded } from "./lib/exportReminder";
 import { fmtMonthLabel } from "./lib/format";
+import { migrateData } from "./dataConfig";
 import { withCardStatements, toggleStatementPaid } from "./lib/cards";
-import { DEFAULT_STATE, migrateData } from "./dataConfig";
 import { onAuthStateChanged } from 'firebase/auth';
-import { doc, setDoc, onSnapshot, getDoc } from 'firebase/firestore';
-import { LOCAL_GOOD_BACKUP_KEY, LOCAL_PREVIOUS_BACKUP_KEY, clearLocalBackups, clonePersistedData, hasMeaningfulUserData, readLocalBackup, writeLocalBackup } from "./lib/localBackup";
-import { auth, db, appId, LEGACY_APP_IDS } from "./lib/firebase";
+import { clearLocalBackups } from "./lib/localBackup";
+import { auth, db, appId } from "./lib/firebase";
+import { useStoreMode } from "./lib/store/useStoreMode";
+import { useLegacyData } from "./lib/store/useLegacyData";
+import { useCloudData } from "./lib/store/useCloudData";
 import { loadTheme, saveTheme } from "./lib/prefs";
 import { signOutUser } from "./lib/auth";
 import LoadErrorScreen from "./screens/LoadErrorScreen";
@@ -60,8 +62,6 @@ function GlobalFAB({ setModal, isDesktop, isOtherProfile = false }) {
 }
 
 export default function App() {
-  const [data, setData] = useState(null);
-  const [ready, setReady] = useState(false);
   const [tab, setTab] = useState("dashboard");
   const [moreOpen, setMoreOpen] = useState(false);
   const [settingsContext, setSettingsContext] = useState("dashboard");
@@ -69,22 +69,29 @@ export default function App() {
   const [month, setMonth] = useState(currentMonthStr());
   const [modal, setModal] = useState(null);
   const [toast, setToast] = useState(null);
-  const [syncStatus, setSyncStatus] = useState("connecting");
   const [user, setUser] = useState(null);
-  const [loadError, setLoadError] = useState(false);
   const prevUidRef = useRef(null);
   const lastBackupDayRef = useRef(null);
   const remindCheckedRef = useRef(false);
   const [showExportReminder, setShowExportReminder] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [accessDenied, setAccessDenied] = useState(false);
+  const showToast = useCallback((msg) => { setToast(msg); setTimeout(() => setToast(null), 2500); }, []);
+  const mode = useStoreMode({ user, db, appId });
+  const legacy = useLegacyData({ user, enabled: mode === "legacy", showToast });
+  const cloud = useCloudData({ user, db, appId, enabled: mode === "cloud" });
+  const cloudSkipRef = useRef(false);
+  const isCloud = mode === "cloud";
+  const data = isCloud ? cloud.data : legacy.data;
+  const setData = isCloud ? cloud.setData : legacy.setData;
+  const ready = isCloud ? cloud.status === "ready" : legacy.ready;
+  const syncStatus = isCloud ? cloud.syncStatus : legacy.syncStatus;
+  const skipNextSave = isCloud ? cloudSkipRef : legacy.skipNextSave;
+  const loadError = mode === "error" || (isCloud ? cloud.status === "error" : legacy.loadError);
+  const deniedByStore = mode === "denied" || (isCloud ? cloud.status === "denied" : legacy.accessDenied);
   const [theme, setTheme] = useState("light");
   const [isDesktop, setIsDesktop] = useState(false);
   const containerRef = useRef(null);
-  const skipNextSave = useRef(true);
-  const saveTimer = useRef(null);
-  const hasHydratedFromServer = useRef(false);
-  const lastPersistedDataRef = useRef(null);
 
 
   useEffect(() => { loadTheme().then((t) => { setTheme(t); }); }, []);
@@ -125,223 +132,18 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
+  // Cópia diária (melhor esforço): uma por dia, do começo do dia; nunca atrapalha o app.
   useEffect(() => {
-    // A cada troca de conta (ou saída) a tela começa limpa: nada da conta anterior fica.
-    hasHydratedFromServer.current = false;
-    lastPersistedDataRef.current = null;
-    skipNextSave.current = true;
-    setData(null);
-    setReady(false);
-    setLoadError(false);
-    if (!user || !db) return;
-    let active = true;
-    let loadTimer = null;
-    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'finances', 'shared_state');
-    const backupRef = doc(db, 'artifacts', appId, 'public', 'data', 'finances', 'shared_state_backup_weekly');
-
-    const hydrate = async (snapshot) => {
-      if (!active) return;
-      hasHydratedFromServer.current = false;
-      skipNextSave.current = true;
-
-      let hydratedData;
-
-      if (snapshot.exists()) {
-        const serverData = snapshot.data();
-        const profiles = Array.isArray(serverData.profiles) && serverData.profiles.length
-          ? (serverData.profiles.some((p) => p.key === "p3")
-            ? serverData.profiles
-            : [...serverData.profiles, { key: "p3", name: "Outros" }])
-          : DEFAULT_STATE.profiles;
-        const initialBalances = { ...DEFAULT_STATE.initialBalances, ...(serverData.initialBalances || {}) };
-        hydratedData = migrateData({ ...serverData, profiles, initialBalances });
-
-        // Proteção de recuperação: se a nuvem estiver vazia, procurar a última cópia segura.
-        let recoveredFromLegacyCloud = false;
-
-        if (!hasMeaningfulUserData(hydratedData)) {
-          try {
-            const cloudBackup = await getDoc(backupRef);
-            if (!active) return;
-            if (cloudBackup.exists()) {
-              const candidate = migrateData(cloudBackup.data());
-              if (hasMeaningfulUserData(candidate)) hydratedData = candidate;
-            }
-          } catch (e) {
-            console.warn("Não foi possível consultar o backup da nuvem:", e);
-          }
-        }
-
-        // Compatibilidade com as versões anteriores do aplicativo.
-        // O projeto usava IDs de documento diferentes no mesmo Firebase.
-        // Nunca substitui dados válidos da produção. Só consulta os legados quando a produção está vazia.
-        if (!hasMeaningfulUserData(hydratedData)) {
-          for (const legacyAppId of LEGACY_APP_IDS) {
-            try {
-              const legacyRef = doc(db, "artifacts", legacyAppId, "public", "data", "finances", "shared_state");
-              const legacySnap = await getDoc(legacyRef);
-              if (!active) return;
-
-              if (legacySnap.exists()) {
-                const candidate = migrateData(legacySnap.data());
-                if (hasMeaningfulUserData(candidate)) {
-                  hydratedData = candidate;
-                  recoveredFromLegacyCloud = true;
-                  console.info("Dados recuperados do Firestore legado:", legacyAppId);
-                  break;
-                }
-              }
-
-              if (!hasMeaningfulUserData(hydratedData)) {
-                const legacyBackupRef = doc(db, "artifacts", legacyAppId, "public", "data", "finances", "shared_state_backup_weekly");
-                const legacyBackupSnap = await getDoc(legacyBackupRef);
-                if (!active) return;
-                if (legacyBackupSnap.exists()) {
-                  const backupCandidate = migrateData(legacyBackupSnap.data());
-                  if (hasMeaningfulUserData(backupCandidate)) {
-                    hydratedData = backupCandidate;
-                    recoveredFromLegacyCloud = true;
-                    console.info("Dados recuperados do backup Firestore legado:", legacyAppId);
-                    break;
-                  }
-                }
-              }
-            } catch (e) {
-              console.warn("Não foi possível consultar a origem legada:", legacyAppId, e);
-            }
-          }
-        }
-
-        if (!hasMeaningfulUserData(hydratedData)) {
-          const localBackup = readLocalBackup(LOCAL_PREVIOUS_BACKUP_KEY) || readLocalBackup(LOCAL_GOOD_BACKUP_KEY);
-          if (localBackup) hydratedData = migrateData(localBackup);
-        }
-
-        // Só recupera a nuvem automaticamente quando existe uma cópia realmente útil.
-        // Dados legados/localizados só são promovidos para a produção quando a produção estava vazia.
-        if (hasMeaningfulUserData(hydratedData) && (!hasMeaningfulUserData(migrateData({ ...serverData, profiles, initialBalances })) || recoveredFromLegacyCloud)) {
-          if (!active) return;
-          await setDoc(docRef, hydratedData);
-          if (!active) return;
-        }
-      } else {
-        const localBackup = readLocalBackup(LOCAL_PREVIOUS_BACKUP_KEY) || readLocalBackup(LOCAL_GOOD_BACKUP_KEY);
-        if (localBackup) {
-          hydratedData = migrateData(localBackup);
-          if (!active) return;
-          await setDoc(docRef, hydratedData);
-          if (!active) return;
-        } else {
-          hydratedData = migrateData(DEFAULT_STATE);
-          // Documento novo: somente aqui o estado padrão pode ser criado.
-          if (!active) return;
-          await setDoc(docRef, hydratedData);
-          if (!active) return;
-        }
-      }
-
-      if (!active) return;
-      clearTimeout(loadTimer);
-      lastPersistedDataRef.current = clonePersistedData(hydratedData);
-      writeLocalBackup(LOCAL_GOOD_BACKUP_KEY, hydratedData);
-      setData(hydratedData);
-      setReady(true);
-      hasHydratedFromServer.current = true;
-      setSyncStatus("synced");
-
-      // Cópia diária (melhor esforço): uma por dia, do começo do dia; nunca atrapalha o app.
-      const today = todayStr();
-      if (lastBackupDayRef.current !== today) {
-        lastBackupDayRef.current = today;
-        runDailyBackup({ db, appId, data: hydratedData, today }).catch((e) => {
-          console.warn("Backup diário não concluído:", e);
-          lastBackupDayRef.current = null;
-        });
-      }
-    };
-
-    // Sem resposta do servidor em 15 s: mostra erro em vez de ficar carregando para sempre.
-    loadTimer = setTimeout(() => {
-      if (active && !hasHydratedFromServer.current) { setSyncStatus("error"); setLoadError(true); setReady(true); }
-    }, 15000);
-
-    const unsubscribe = onSnapshot(docRef, (snapshot) => {
-      if (!active) return;
-      // Sem rede, o SDK entrega um "vazio" vindo do cache. Isso NÃO é a nuvem: nunca pode virar escrita.
-      if (!snapshot.exists() && snapshot.metadata?.fromCache) return;
-      hydrate(snapshot).catch((err) => {
-        if (!active) return;
-        console.error("Hydration error", err);
-        setSyncStatus("error");
-        setLoadError(true);
-        setReady(true);
-      });
-    }, (err) => {
-      if (!active) return;
-      console.error("Sync error", err);
-      if (err?.code === "permission-denied") setAccessDenied(true);
-      else setLoadError(true);
-      setSyncStatus("error");
-      setReady(true);
+    if (!ready || !data || !user || !db) return;
+    const today = todayStr();
+    if (lastBackupDayRef.current === today) return;
+    lastBackupDayRef.current = today;
+    runDailyBackup({ db, appId, data, today }).catch((e) => {
+      console.warn("Backup diário não concluído:", e);
+      lastBackupDayRef.current = null;
     });
-
-    return () => { active = false; clearTimeout(loadTimer); unsubscribe(); };
-  }, [user]);
-
-  useEffect(() => {
-    if (!ready || !data || !user || !db || !hasHydratedFromServer.current) return;
-    if (skipNextSave.current) { skipNextSave.current = false; return; }
-
-    const pendingData = clonePersistedData(data);
-    const previousData = lastPersistedDataRef.current;
-
-    // Uma queda de um estado com dados para um estado totalmente vazio sem ação explícita
-    // é tratada como provável sobrescrita acidental e não é enviada à nuvem.
-    if (previousData && hasMeaningfulUserData(previousData) && !hasMeaningfulUserData(pendingData)) {
-      writeLocalBackup(LOCAL_PREVIOUS_BACKUP_KEY, previousData);
-      setData(clonePersistedData(previousData));
-      setSyncStatus("error");
-      showToast("Alteração bloqueada para proteger seus dados.");
-      return;
-    }
-
-    setSyncStatus("saving");
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(async () => {
-      try {
-        const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'finances', 'shared_state');
-        const backupRef = doc(db, 'artifacts', appId, 'public', 'data', 'finances', 'shared_state_backup_weekly');
-
-        if (previousData && hasMeaningfulUserData(previousData)) {
-          writeLocalBackup(LOCAL_PREVIOUS_BACKUP_KEY, previousData);
-          try {
-            // Backup fica uma versão atrás do estado principal, permitindo recuperação.
-            await setDoc(backupRef, clonePersistedData(previousData));
-          } catch (backupError) {
-            console.warn("Backup da nuvem falhou; salvamento principal continuará:", backupError);
-          }
-        }
-
-        await setDoc(docRef, pendingData);
-        lastPersistedDataRef.current = clonePersistedData(pendingData);
-        writeLocalBackup(LOCAL_GOOD_BACKUP_KEY, pendingData);
-
-        // Mantém também a cópia em nuvem atualizada após cada salvamento bem-sucedido.
-        // Assim, mesmo o primeiro lançamento/ativo cadastrado já possui uma segunda cópia recuperável.
-        try {
-          await setDoc(backupRef, clonePersistedData(pendingData));
-        } catch (backupError) {
-          console.warn("Não foi possível atualizar o backup atual da nuvem:", backupError);
-        }
-
-        setSyncStatus("synced");
-      } catch(e) {
-        console.error("Save err", e);
-        setSyncStatus("error");
-      }
-    }, 1000);
-    return () => clearTimeout(saveTimer.current);
-  }, [data, ready, user]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, user]);
 
   useEffect(() => {
     if (!ready || !data || remindCheckedRef.current) return;
@@ -349,7 +151,6 @@ export default function App() {
     if (shouldRemindExport()) { markReminded(); setShowExportReminder(true); }
   }, [ready, data]);
 
-  const showToast = useCallback((msg) => { setToast(msg); setTimeout(() => setToast(null), 2500); }, []);
   const addItem = useCallback((key, item) => { setData((prev) => ({ ...prev, [key]: [...(prev[key] || []), { id: uid(), ...item }] })); }, []);
   const updateItem = useCallback((key, id, patch) => { setData((prev) => ({ ...prev, [key]: (prev[key] || []).map((it) => (it.id === id ? { ...it, ...patch } : it)) })); }, []);
   const removeItem = useCallback((key, id) => { setData((prev) => ({ ...prev, [key]: (prev[key] || []).filter((it) => it.id !== id) })); }, []);
@@ -361,8 +162,8 @@ export default function App() {
   if (!authChecked) {
     return <div className="min-h-[520px] h-screen" style={{ backgroundColor: PAPER }} />;
   }
-  if (!user || accessDenied) {
-    return <LoginScreen deniedEmail={accessDenied ? user?.email : null} onSignOut={signOutUser} />;
+  if (!user || accessDenied || deniedByStore) {
+    return <LoginScreen deniedEmail={accessDenied || deniedByStore ? user?.email : null} onSignOut={signOutUser} />;
   }
 
   if (loadError) {

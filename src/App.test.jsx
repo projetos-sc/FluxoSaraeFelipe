@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   snap: null,
   setDoc: vi.fn(async () => {}),
   getDoc: vi.fn(async () => ({ exists: () => false })),
+  getDocFromServer: vi.fn(async () => ({ exists: () => false })),
   signOut: vi.fn(async () => {}),
 }));
 
@@ -22,6 +23,11 @@ vi.mock("firebase/firestore", () => ({
   doc: (...a) => ({ path: a.slice(1).join("/") }),
   setDoc: h.setDoc,
   getDoc: h.getDoc,
+  getDocFromServer: h.getDocFromServer,
+  getDocsFromServer: vi.fn(async () => ({ docs: [] })),
+  writeBatch: vi.fn(),
+  FieldPath: class { constructor(...s) { this.s = s; } },
+  deleteField: () => ({}),
   collection: (...a) => ({ path: a.slice(1).join("/") }),
   getDocs: vi.fn(async () => ({ docs: [] })),
   deleteDoc: vi.fn(async () => {}),
@@ -35,10 +41,12 @@ import { DEFAULT_STATE } from "./dataConfig";
 import { LOCAL_GOOD_BACKUP_KEY } from "./lib/localBackup";
 import { todayStr } from "./lib/dates";
 import { LAST_EXPORT_KEY } from "./lib/exportReminder";
+import { toDocs } from "./lib/store/schema";
+import { migrateData } from "./dataConfig";
 
 const A = { email: "a@exemplo.test", uid: "uA", isAnonymous: false };
 const B = { email: "b@exemplo.test", uid: "uB", isAnonymous: false };
-const login = (u) => act(() => { h.authCb(u); });
+const login = async (u) => { await act(async () => { h.authCb(u); }); };
 
 function docWith(profileName, withTx = true) {
   const data = {
@@ -53,6 +61,7 @@ const missing = (fromCache) => ({ exists: () => false, data: () => undefined, me
 beforeEach(() => {
   h.authCb = null; h.snap = null;
   h.setDoc.mockClear(); h.getDoc.mockReset(); h.getDoc.mockResolvedValue({ exists: () => false });
+  h.getDocFromServer.mockReset(); h.getDocFromServer.mockResolvedValue({ exists: () => false });
   localStorage.clear();
 });
 afterEach(() => vi.useRealTimers());
@@ -183,5 +192,44 @@ describe("Conta em Ajustes", () => {
     expect(await screen.findByText("Conectado como a@exemplo.test")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Sair" }));
     await waitFor(() => expect(h.signOut).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("formato de armazenamento", () => {
+  const cloudChanges = (name) => {
+    const data = migrateData({
+      profiles: [{ key: "p1", name }, { key: "p2", name: "Sara" }, { key: "p3", name: "Outros" }],
+      transactions: [{ id: "t1", profileKey: "p1", date: "2026-12-05", description: "Salário", category: "Salário", direction: "in", amount: 5000, status: "received", bank: "Carteira" }],
+    });
+    const changes = [...toDocs(data)].map(([id, content]) => ({ type: "added", doc: { id, data: () => content } }));
+    return { docChanges: () => changes, metadata: { fromCache: false, hasPendingWrites: false } };
+  };
+
+  it("com marcador no servidor usa o formato novo e não escreve no documento antigo", async () => {
+    h.getDocFromServer.mockResolvedValue({ exists: () => true, data: () => ({ version: 2 }) });
+    render(<App />);
+    await login(A);
+    await waitFor(() => expect(h.snap).not.toBeNull());
+    await act(async () => { h.snap.ok(cloudChanges("ZZNuvemNova")); });
+    expect((await screen.findAllByText(/ZZNuvemNova/)).length).toBeGreaterThan(0);
+    const touched = [...h.setDoc.mock.calls, ...h.getDoc.mock.calls].map((c) => c[0]?.path || "");
+    expect(touched.some((p) => p.includes("finances"))).toBe(false);
+  });
+
+  it("sem marcador usa o formato antigo (lê o documento único)", async () => {
+    render(<App />);
+    await login(A);
+    await waitFor(() => expect(h.snap).not.toBeNull());
+    await act(async () => { h.snap.ok(docWith("ZZAntigo")); });
+    expect((await screen.findAllByText(/ZZAntigo/)).length).toBeGreaterThan(0);
+  });
+
+  it("falha de rede ao ler o marcador: tela de erro, nada é lido nem gravado", async () => {
+    h.getDocFromServer.mockRejectedValue(Object.assign(new Error("offline"), { code: "unavailable" }));
+    render(<App />);
+    await login(A);
+    expect(await screen.findByText(/Não foi possível carregar seus dados/)).toBeTruthy();
+    expect(h.snap).toBeNull();
+    expect(h.setDoc).not.toHaveBeenCalled();
   });
 });
