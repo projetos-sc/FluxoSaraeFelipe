@@ -7,10 +7,11 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:emulator": "npx --yes firebase-tools@13 emulators:exec --only firestore --project demo-fluxo \"vitest run -c vitest.emulator.config.js\""
   },
   "dependencies": {
-    "firebase": "^10.8.0",
+    "firebase": "^13.5.0",
     "lucide-react": "^0.344.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
@@ -28,5 +29,8 @@
     "tailwindcss-animate": "^1.0.7",
     "vite": "^5.1.0",
     "vitest": "^2.1.9"
+  },
+  "engines": {
+    "node": ">=24.12.0"
   }
 }
