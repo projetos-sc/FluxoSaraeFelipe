@@ -21,3 +21,8 @@ export async function savePin(pin) {
 export async function saveTheme(theme) {
   try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
 }
+
+// Remove o PIN de versões antigas do app (o acesso agora é por login Google).
+export function clearLegacyPin() {
+  try { localStorage.removeItem(PIN_KEY); } catch (e) {}
+}

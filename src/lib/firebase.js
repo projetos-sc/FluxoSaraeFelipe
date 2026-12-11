@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { getAuth, GoogleAuthProvider } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
 export const firebaseConfig = {
@@ -20,6 +20,9 @@ try {
 } catch (error) {
   console.error("Erro ao inicializar Firebase:", error);
 }
+
+export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: "select_account" });
 
 export const appId = "fluxo-casal-producao";
 export const LEGACY_APP_IDS = [
