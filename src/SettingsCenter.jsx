@@ -464,7 +464,9 @@ export default function SettingsTab({
     const [y, m, d] = b.date.split("-");
     const br = `${d}/${m}/${y}`;
     if (!window.confirm(`Restaurar a cópia de ${br} (${b.transactions} lançamentos)? Os dados atuais serão substituídos; uma cópia de segurança deles é guardada antes.`)) return;
-    const restoredDaily = migrateData ? migrateData(b.data) : b.data;
+    let rawDaily;
+    try { rawDaily = await b.load(); } catch (err) { setDailyList(null); showToast(err?.message || "Não foi possível ler a cópia."); return; }
+    const restoredDaily = migrateData ? migrateData(rawDaily) : rawDaily;
     const badDaily = cloudRejection(restoredDaily);
     if (badDaily) { setDailyList(null); showToast("Cópia recusada: " + badDaily); return; }
     setDailyList(null);

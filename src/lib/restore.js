@@ -1,8 +1,9 @@
-import { doc, collection, setDoc, getDocs } from "firebase/firestore";
+import { doc, collection, getDoc, setDoc, getDocs } from "firebase/firestore";
+import { writeBackupDoc, readBackupData, backupCounts } from "./backupDocs";
 import { DATE_ID } from "./backupIds";
 import { clonePersistedData, hasMeaningfulUserData } from "./localBackup";
 
-const DEFAULT_DEPS = { doc, collection, setDoc, getDocs };
+const DEFAULT_DEPS = { doc, collection, getDoc, setDoc, getDocs };
 
 /**
  * Guarda o estado ATUAL numa cópia de segurança antes de qualquer substituição de dados.
@@ -11,8 +12,7 @@ const DEFAULT_DEPS = { doc, collection, setDoc, getDocs };
 export async function saveSafetyCopy({ db, appId, data, reason, now = new Date(), deps = DEFAULT_DEPS }) {
   const stamp = now.toISOString().replace(/[:.]/g, "-");
   const id = `antes-${reason}-${stamp}`;
-  const ref = deps.doc(db, "artifacts", appId, "public", "data", "backups", id);
-  await deps.setDoc(ref, { kind: "safety", reason, savedAt: now.toISOString(), data: clonePersistedData(data) });
+  await writeBackupDoc({ db, appId, id, fields: { kind: "safety", reason, savedAt: now.toISOString() }, data, deps });
   return id;
 }
 
@@ -23,13 +23,16 @@ export async function listDailyBackups({ db, appId, deps = DEFAULT_DEPS }) {
     .filter((d) => DATE_ID.test(d.id))
     .map((d) => {
       const v = d.data() || {};
-      const data = v.data || {};
+      const inline = v.chunked ? undefined : (v.data || {});
+      const counts = v.counts || backupCounts(inline);
       return {
         date: d.id,
         savedAt: v.savedAt || null,
-        transactions: Array.isArray(data.transactions) ? data.transactions.length : 0,
-        cards: Array.isArray(data.cards) ? data.cards.length : 0,
-        data,
+        transactions: counts.transactions,
+        cards: counts.cards,
+        // Cópia pequena traz os dados direto; em partes eles só são lidos (e conferidos) por load().
+        data: inline,
+        load: () => readBackupData({ db, appId, id: d.id, main: v, deps }),
       };
     })
     .sort((a, b) => (a.date < b.date ? 1 : -1));
