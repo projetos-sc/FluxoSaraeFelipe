@@ -3,6 +3,7 @@ import { Plus, Pencil, Trash2, Check, X, Upload, Download } from "lucide-react";
 import { todayStr } from "./lib/dates";
 import { parseDecimal } from "./lib/format";
 import CardRemoveDialog from "./components/CardRemoveDialog";
+import StoreMigrationCard from "./components/StoreMigrationCard";
 import { cardStatementStartMonth } from "./lib/cards";
 import { markExported } from "./lib/exportReminder";
 import { listDailyBackups, restoreWithSafety } from "./lib/restore";
@@ -648,6 +649,8 @@ export default function SettingsTab({
               <div><span style={{ color: MUTED }}>Investimentos</span><p className="font-black text-base">{(data.investments || []).length}</p></div>
             </div>
           </SettingCard>
+
+          <StoreMigrationCard data={data} />
         </div>
       </div>
     </div>
