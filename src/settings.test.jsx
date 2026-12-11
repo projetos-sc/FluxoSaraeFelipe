@@ -29,3 +29,20 @@ describe("Ajustes: saldo inicial", () => {
     expect(f.setData).not.toHaveBeenCalled();
   });
 });
+
+describe("Ajustes: conta", () => {
+  it("mostra o e-mail conectado e sai ao clicar", () => {
+    const f = open({ user: { email: "teste@exemplo.test" } });
+    expect(screen.getByText("Conta")).toBeTruthy();
+    expect(screen.getByText("Conectado como teste@exemplo.test")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sair" }));
+    expect(f.onSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("não tem mais nada de PIN", () => {
+    open({ user: { email: "teste@exemplo.test" } });
+    expect(screen.queryByText(/PIN de Segurança/)).toBeNull();
+    expect(screen.queryByText(/Redefinir PIN/)).toBeNull();
+    expect(screen.queryByText(/Remover PIN/)).toBeNull();
+  });
+});
