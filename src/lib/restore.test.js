@@ -8,6 +8,7 @@ function fakeStore(initial = {}) {
   const deps = {
     doc: (_db, ...segs) => ({ path: segs.join("/") }),
     collection: (_db, ...segs) => ({ path: segs.join("/") }),
+    getDoc: vi.fn(async (ref) => ({ exists: () => store.has(ref.path), data: () => store.get(ref.path) })),
     setDoc: vi.fn(async (ref, value) => { store.set(ref.path, value); }),
     getDocs: vi.fn(async (col) => ({
       docs: [...store.entries()].filter(([k]) => k.startsWith(col.path + "/")).map(([k, v]) => ({ id: k.slice(col.path.length + 1), data: () => v })),
@@ -71,5 +72,35 @@ describe("restoreWithSafety", () => {
     await restoreWithSafety({ db: {}, appId: "app", currentData: { ...DEFAULT_STATE }, restoredData: withTx(5), reason: "arquivo", apply, now, deps });
     expect(deps.setDoc).not.toHaveBeenCalled();
     expect(apply).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("cópias grandes (em partes)", () => {
+  const big = () => ({ ...DEFAULT_STATE, transactions: Array.from({ length: 4000 }, (_, i) => ({ id: "t" + i, description: "Mercado do mês " + i })) });
+
+  it("cópia de segurança de dados grandes é gravada em partes", async () => {
+    const { store, deps } = fakeStore();
+    const id = await saveSafetyCopy({ db: {}, appId: "app", data: big(), reason: "volta", now, deps });
+    expect(store.get(`${BASE}/${id}`).chunked).toBe(true);
+    expect(store.has(`${BASE}/${id}__p0`)).toBe(true);
+  });
+
+  it("a listagem não confunde partes com cópias diárias e 'load' reconstrói os dados", async () => {
+    const { store, deps } = fakeStore();
+    const { writeBackupDoc } = await import("./backupDocs");
+    await writeBackupDoc({ db: {}, appId: "app", id: "2026-12-11", fields: { date: "2026-12-11", savedAt: "x" }, data: big(), deps });
+    expect([...store.keys()].some((k) => k.endsWith("2026-12-11__p0"))).toBe(true);
+    const list = await listDailyBackups({ db: {}, appId: "app", deps });
+    expect(list.map((b) => b.date)).toEqual(["2026-12-11"]);
+    expect(list[0].transactions).toBe(4000);
+    const data = await list[0].load();
+    expect(data.transactions).toHaveLength(4000);
+  });
+
+  it("cópia antiga (sem contagens, data direto) continua listando e carregando", async () => {
+    const { deps } = fakeStore({ [`${BASE}/2026-01-02`]: { date: "2026-01-02", data: withTx(3) } });
+    const list = await listDailyBackups({ db: {}, appId: "app", deps });
+    expect(list[0].transactions).toBe(3);
+    expect((await list[0].load()).transactions).toHaveLength(3);
   });
 });

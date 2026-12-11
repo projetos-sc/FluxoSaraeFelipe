@@ -1,5 +1,6 @@
 import { doc, collection, getDoc, setDoc, getDocs, deleteDoc } from "firebase/firestore";
-import { clonePersistedData, hasMeaningfulUserData } from "./localBackup";
+import { hasMeaningfulUserData } from "./localBackup";
+import { writeBackupDoc, deleteBackupDoc } from "./backupDocs";
 import { DATE_ID } from "./backupIds";
 
 export const BACKUP_KEEP = 30;
@@ -18,17 +19,20 @@ export async function runDailyBackup({ db, appId, data, today, deps = DEFAULT_DE
   const existing = await deps.getDoc(ref);
   if (existing.exists()) return { status: "already" };
 
-  await deps.setDoc(ref, { date: today, savedAt: new Date().toISOString(), data: clonePersistedData(data) });
+  await writeBackupDoc({ db, appId, id: today, fields: { date: today, savedAt: new Date().toISOString() }, data, deps });
 
   let deleted = 0;
   try {
     const col = deps.collection(db, "artifacts", appId, "public", "data", "backups");
     const snap = await deps.getDocs(col);
-    const ids = snap.docs.map((d) => d.id).filter((id) => DATE_ID.test(id)).sort();
+    const byId = new Map(snap.docs.map((d) => [d.id, d]));
+    const ids = [...byId.keys()].filter((id) => DATE_ID.test(id)).sort();
     const excess = ids.slice(0, Math.max(0, ids.length - keep));
     for (const id of excess) {
       try {
-        await deps.deleteDoc(deps.doc(db, "artifacts", appId, "public", "data", "backups", id));
+        const d = byId.get(id);
+        const main = typeof d?.data === "function" ? d.data() : undefined;
+        await deleteBackupDoc({ db, appId, id, main, deps });
         deleted += 1;
       } catch (e) { /* uma cópia antiga que não saiu fica para a próxima */ }
     }

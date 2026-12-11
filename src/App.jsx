@@ -74,6 +74,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const prevUidRef = useRef(null);
   const lastBackupDayRef = useRef(null);
+  const backupWarnedRef = useRef(false);
   const remindCheckedRef = useRef(false);
   const [showExportReminder, setShowExportReminder] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
@@ -157,6 +158,11 @@ export default function App() {
     runDailyBackup({ db, appId, data, today }).catch((e) => {
       console.warn("Backup diário não concluído:", e);
       lastBackupDayRef.current = null;
+      // Avisa uma vez por abertura: sem isto uma cópia diária que nunca funciona passaria despercebida.
+      if (!backupWarnedRef.current) {
+        backupWarnedRef.current = true;
+        showToast("Não foi possível guardar a cópia diária. Seus dados continuam salvos; tentaremos de novo na próxima abertura.");
+      }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, user]);

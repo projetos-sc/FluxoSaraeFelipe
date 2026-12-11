@@ -9,6 +9,7 @@ vi.mock("firebase/firestore", () => ({
   collection: (_db, ...segs) => ({ path: segs.join("/") }),
   getDoc: vi.fn(async (ref) => ({ exists: () => h.store.has(ref.path), data: () => h.store.get(ref.path) })),
   setDoc: vi.fn(async (ref, value) => { if (h.setDocFails) throw new Error("rede"); h.store.set(ref.path, value); }),
+  deleteDoc: vi.fn(async (ref) => { h.store.delete(ref.path); }),
   getDocs: vi.fn(async (col) => ({
     docs: [...h.store.entries()].filter(([k]) => k.startsWith(col.path + "/")).map(([k, v]) => ({ id: k.slice(col.path.length + 1), data: () => v })),
   })),
@@ -149,5 +150,51 @@ describe("Ajustes: restaurar no formato novo", () => {
     x.transactions[0] = { ...x.transactions[0], date: "" };
     pick(JSON.stringify(x));
     await waitFor(() => expect(f.setData).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("Ajustes: restaurar cópia diária em partes", () => {
+  it("lista a cópia em partes, reconstrói e restaura", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const dados = old();
+    const text = JSON.stringify(dados);
+    const meio = Math.floor(text.length / 2);
+    h.store.set(`${BASE}/2026-12-12`, { date: "2026-12-12", savedAt: "2026-12-12T08:00:00Z", counts: { transactions: 1, cards: 0 }, chunked: true, parts: 2 });
+    h.store.set(`${BASE}/2026-12-12__p0`, { index: 0, text: text.slice(0, meio) });
+    h.store.set(`${BASE}/2026-12-12__p1`, { index: 1, text: text.slice(meio) });
+    const f = open();
+    fireEvent.click(screen.getByRole("button", { name: /Restaurar cópia diária/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Restaurar 12\/12\/2026/ }));
+    await waitFor(() => expect(f.setData).toHaveBeenCalledTimes(1));
+    expect(f.setData.mock.calls[0][0].transactions[0].description).toBe("Lançamento da cópia");
+  });
+
+  it("cópia em partes incompleta: avisa e não restaura nada", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    h.store.set(`${BASE}/2026-12-12`, { date: "2026-12-12", savedAt: "x", counts: { transactions: 1, cards: 0 }, chunked: true, parts: 2 });
+    h.store.set(`${BASE}/2026-12-12__p0`, { index: 0, text: "{" });
+    const f = open();
+    fireEvent.click(screen.getByRole("button", { name: /Restaurar cópia diária/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Restaurar 12\/12\/2026/ }));
+    await waitFor(() => expect(f.showToast).toHaveBeenCalledWith(expect.stringMatching(/incompleta/i)));
+    expect(f.setData).not.toHaveBeenCalled();
+    expect(safetyKeys()).toHaveLength(0);
+  });
+
+  it("durante a leitura das partes os botões ficam travados, e erro de rede mostra mensagem em português", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    h.store.set(`${BASE}/2026-12-12`, { date: "2026-12-12", savedAt: "x", counts: { transactions: 1, cards: 0 }, chunked: true, parts: 1 });
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    const { getDoc } = await import("firebase/firestore");
+    getDoc.mockImplementationOnce(async () => { await gate; throw new Error("Failed to get document because the client is offline."); });
+    const f = open();
+    fireEvent.click(screen.getByRole("button", { name: /Restaurar cópia diária/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Restaurar 12\/12\/2026/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Restaurar Arquivo/ }).disabled).toBe(true));
+    release();
+    await waitFor(() => expect(f.showToast).toHaveBeenCalledWith("Não foi possível ler a cópia."));
+    expect(f.setData).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Restaurar Arquivo/ }).disabled).toBe(false);
   });
 });

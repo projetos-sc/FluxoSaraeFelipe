@@ -11,7 +11,7 @@ function fakeStore(initial = {}) {
     getDoc: vi.fn(async (ref) => ({ exists: () => store.has(ref.path), data: () => store.get(ref.path) })),
     setDoc: vi.fn(async (ref, value) => { store.set(ref.path, value); }),
     getDocs: vi.fn(async (col) => ({
-      docs: [...store.keys()].filter((k) => k.startsWith(col.path + "/")).map((k) => ({ id: k.slice(col.path.length + 1) })),
+      docs: [...store.keys()].filter((k) => k.startsWith(col.path + "/")).map((k) => ({ id: k.slice(col.path.length + 1), data: () => store.get(k) })),
     })),
     deleteDoc: vi.fn(async (ref) => { store.delete(ref.path); }),
   };
@@ -74,5 +74,26 @@ describe("runDailyBackup", () => {
     expect(r.status).toBe("saved");
     expect(deps.deleteDoc).not.toHaveBeenCalled();
     expect(store.has(`${BASE}/2026-12-12`)).toBe(true);
+  });
+
+  it("dados grandes viram cópia em partes, e a limpeza dos 30 dias remove também as partes", async () => {
+    const big = { ...DEFAULT_STATE, transactions: Array.from({ length: 4000 }, (_, i) => ({ id: "t" + i, description: "Mercado do mês " + i, amount: i })) };
+    const { store, deps } = fakeStore({
+      [`${BASE}/${day(1)}`]: { chunked: true, parts: 2, date: day(1) },
+      [`${BASE}/${day(1)}__p0`]: { index: 0, text: "a" },
+      [`${BASE}/${day(1)}__p1`]: { index: 1, text: "b" },
+      [`${BASE}/${day(2)}`]: { date: day(2), data: withData() },
+    });
+    const r = await runDailyBackup({ db: {}, appId: "app", data: big, today: "2026-12-12", deps, keep: 2 });
+    expect(r.status).toBe("saved");
+    const today = store.get(`${BASE}/2026-12-12`);
+    expect(today.chunked).toBe(true);
+    expect(today.parts).toBeGreaterThanOrEqual(2);
+    expect(store.has(`${BASE}/2026-12-12__p0`)).toBe(true);
+    // a cópia mais antiga (e suas partes) saiu; as outras ficaram
+    expect(store.has(`${BASE}/${day(1)}`)).toBe(false);
+    expect(store.has(`${BASE}/${day(1)}__p0`)).toBe(false);
+    expect(store.has(`${BASE}/${day(1)}__p1`)).toBe(false);
+    expect(store.has(`${BASE}/${day(2)}`)).toBe(true);
   });
 });
