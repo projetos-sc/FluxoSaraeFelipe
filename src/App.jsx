@@ -317,7 +317,7 @@ export default function App() {
               {syncStatus === "connecting" ? "☁️ Conectando..." : syncStatus === "saving" ? "⏳ Sincronizando..." : syncStatus === "error" ? "⚠️ Erro na Nuvem" : "☁️ Nuvem Sincronizada"}
             </p>
           </div>
-          <div className="flex items-center gap-2">{hideValuesBtn}{themeToggleBtn}{settingsBtn}<div className="flex items-center -space-x-1.5 ml-1">{(data.profiles || []).map((p) => <ProfileBadge key={p.key} name={p.name} color={profileColor(data, p.key)} />)}</div></div>
+          <div className="flex items-center gap-2">{themeToggleBtn}{settingsBtn}<div className="flex items-center -space-x-1.5 ml-1">{(data.profiles || []).map((p) => <ProfileBadge key={p.key} name={p.name} color={profileColor(data, p.key)} />)}</div></div>
         </div>
         <div className="px-5 pb-3 flex items-center gap-2">{profileChips(false)}</div>
         {monthNavVisible && <div className="px-5 pb-3 flex justify-end">{monthNav}</div>}

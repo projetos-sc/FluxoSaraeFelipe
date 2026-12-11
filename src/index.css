@@ -14,13 +14,12 @@
   }
 }
 
-/* Olhinho: com os valores ocultos eles ficam borrados e aparecem enquanto o mouse está em cima (ou ao tocar). */
+/* Olhinho (só no computador): com os valores ocultos eles ficam borrados e aparecem enquanto o mouse está em cima. */
 [data-privacy="hidden"] .money-value {
   filter: blur(8px);
   transition: filter 0.15s ease;
   user-select: none;
 }
-[data-privacy="hidden"] .money-value:hover,
-[data-privacy="hidden"] .money-value:active {
+[data-privacy="hidden"] .money-value:hover {
   filter: none;
 }
