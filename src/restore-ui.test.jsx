@@ -21,10 +21,11 @@ import { migrateData } from "./dataConfig";
 const BASE = "artifacts/app/public/data/backups";
 const old = () => ({ ...sampleData(), transactions: [{ ...sampleData().transactions[0], description: "Lançamento da cópia" }] });
 
-function open() {
+function open({ storeMode = "legacy", withReplace = false } = {}) {
+  const replaceData = vi.fn();
   const f = { setData: vi.fn(), showToast: vi.fn(), setModal: vi.fn(), onSignOut: vi.fn() };
-  render(<SettingsTab data={sampleData()} skipNextSave={{ current: true }} db={{}} appId="app" contextTab="dashboard" profileFilter="p1" migrateData={migrateData} user={{ email: "t@exemplo.test" }} {...f} />);
-  return f;
+  render(<SettingsTab data={sampleData()} skipNextSave={{ current: true }} db={{}} appId="app" contextTab="dashboard" profileFilter="p1" migrateData={migrateData} storeMode={storeMode} {...(withReplace ? { replaceData } : {})} user={{ email: "t@exemplo.test" }} {...f} />);
+  return Object.assign(f, { replaceData });
 }
 const safetyKeys = () => [...h.store.keys()].filter((k) => k.includes("/antes-"));
 
@@ -109,5 +110,44 @@ describe("Ajustes: restaurar arquivo", () => {
     await waitFor(() => expect(f.showToast).toHaveBeenCalledWith("Arquivo inválido"));
     expect(confirm).not.toHaveBeenCalled();
     expect(f.setData).not.toHaveBeenCalled();
+  });
+});
+
+describe("Ajustes: restaurar no formato novo", () => {
+  const pick = (json) => {
+    const input = document.querySelector('input[type="file"]');
+    const file = new File([json], "backup.json", { type: "application/json" });
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    fireEvent.change(input);
+  };
+
+  it("arquivo com item inválido é recusado antes de qualquer gravação", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const f = open({ storeMode: "cloud", withReplace: true });
+    const ruim = old();
+    ruim.transactions[0] = { ...ruim.transactions[0], date: "" };
+    pick(JSON.stringify(ruim));
+    await waitFor(() => expect(f.showToast).toHaveBeenCalledWith(expect.stringMatching(/recusado/i)));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(f.replaceData).not.toHaveBeenCalled();
+    expect(f.setData).not.toHaveBeenCalled();
+    expect(safetyKeys()).toHaveLength(0);
+  });
+
+  it("restauração válida usa replaceData (sem oferecer Desfazer) e não o setData comum", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const f = open({ storeMode: "cloud", withReplace: true });
+    pick(JSON.stringify(old()));
+    await waitFor(() => expect(f.replaceData).toHaveBeenCalledTimes(1));
+    expect(f.setData).not.toHaveBeenCalled();
+  });
+
+  it("no formato antigo a validação extra não existe: arquivo com data vazia continua sendo aceito", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const f = open({ storeMode: "legacy" });
+    const x = old();
+    x.transactions[0] = { ...x.transactions[0], date: "" };
+    pick(JSON.stringify(x));
+    await waitFor(() => expect(f.setData).toHaveBeenCalledTimes(1));
   });
 });

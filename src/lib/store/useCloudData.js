@@ -26,7 +26,7 @@ const fromServer = (docs) => migrateData(fromDocs(docs));
  * Dados no formato novo (um documento por item/mês). O estado em memória tem o mesmo formato de sempre.
  * Grava só o que mudou e aplica mudanças remotas por documento, sem perder o que ainda não foi gravado.
  */
-export function useCloudData({ user, db, appId, enabled = true, deps }) {
+export function useCloudData({ user, db, appId, enabled = true, deps, onMarkerRemoved }) {
   const [data, setDataState] = useState(null);
   const [status, setStatus] = useState("loading");
   const [syncStatus, setSyncStatus] = useState("connecting");
@@ -39,6 +39,9 @@ export function useCloudData({ user, db, appId, enabled = true, deps }) {
   const dataRef = useRef(null);
   const readyRef = useRef(false);
   const timerRef = useRef(null);
+  const blockedRef = useRef(false); // o marcador sumiu: outro aparelho voltou ao formato antigo, não se grava mais aqui
+  const markerCbRef = useRef(onMarkerRemoved);
+  markerCbRef.current = onMarkerRemoved;
   const uid = user?.uid || null;
 
   const setData = useCallback((updater) => setDataState((prev) => (typeof updater === "function" ? updater(prev) : updater)), []);
@@ -50,6 +53,7 @@ export function useCloudData({ user, db, appId, enabled = true, deps }) {
     serverRef.current = new Map();
     baseRef.current = null;
     readyRef.current = false;
+    blockedRef.current = false;
     setDataState(null);
     setStatus("loading");
     setSyncStatus("connecting");
@@ -68,6 +72,12 @@ export function useCloudData({ user, db, appId, enabled = true, deps }) {
         if (!live()) return;
         const server = new Map(serverRef.current);
         for (const c of changes) {
+          if (c.docId === "meta" && c.removed && readyRef.current && !blockedRef.current) {
+            blockedRef.current = true;
+            clearTimeout(timerRef.current);
+            setSyncStatus("error");
+            markerCbRef.current?.();
+          }
           if (!DOC_ID.test(c.docId)) continue;
           if (c.removed) server.delete(c.docId);
           else server.set(c.docId, c.content);
@@ -90,7 +100,11 @@ export function useCloudData({ user, db, appId, enabled = true, deps }) {
             try {
               const pending = diffDocs(oldBase, toDocs(prev));
               if (pending.length) next = fromServer(applyOps(server, pending));
-            } catch (e) { /* dado local inválido: fica o da nuvem */ }
+            } catch (e) {
+              // Dado local inválido: NUNCA descartar o que o usuário digitou. Fica a tela como está e o erro aparece.
+              next = prev;
+              setSyncStatus("error");
+            }
           }
           return prev && stable(prev) === stable(next) ? prev : next;
         });
@@ -115,14 +129,14 @@ export function useCloudData({ user, db, appId, enabled = true, deps }) {
   // Grava só o que mudou, depois de uma pausa nas edições.
   useEffect(() => {
     dataRef.current = data;
-    if (!readyRef.current || !data || !baseRef.current) return undefined;
+    if (!readyRef.current || !data || !baseRef.current || blockedRef.current) return undefined;
     let ops;
     try { ops = diffDocs(baseRef.current, toDocs(data)); } catch (e) { setSyncStatus("error"); return undefined; }
     if (!ops.length) return undefined;
     setSyncStatus("saving");
     const gen = genRef.current;
     timerRef.current = setTimeout(async () => {
-      if (genRef.current !== gen || !baseRef.current) return;
+      if (genRef.current !== gen || !baseRef.current || blockedRef.current) return;
       let toSend;
       try { toSend = diffDocs(baseRef.current, toDocs(dataRef.current)); } catch (e) { setSyncStatus("error"); return; }
       if (!toSend.length) { setSyncStatus("synced"); return; }

@@ -4,6 +4,7 @@ import { todayStr } from "./lib/dates";
 import { parseDecimal } from "./lib/format";
 import CardRemoveDialog from "./components/CardRemoveDialog";
 import StoreMigrationCard from "./components/StoreMigrationCard";
+import { toDocs } from "./lib/store/schema";
 import { cardStatementStartMonth } from "./lib/cards";
 import { markExported } from "./lib/exportReminder";
 import { listDailyBackups, restoreWithSafety } from "./lib/restore";
@@ -236,7 +237,8 @@ export default function SettingsTab({
   migrateData,
   user,
   onSignOut,
-  storeMode = "legacy"
+  storeMode = "legacy",
+  replaceData
 }) {
   const fileRef = useRef(null);
   const profileName = (key) => (data.profiles || []).find((p) => p.key === key)?.name || key;
@@ -413,7 +415,8 @@ export default function SettingsTab({
 
   // Toda substituição de dados guarda antes o estado atual; se isso falhar, nada é alterado.
   const safeRestore = async (restored, reason, okMessage) => {
-    const apply = (value) => { skipNextSave.current = false; setData(value); };
+    // Restaurar não é uma remoção do usuário: usa o caminho que não oferece "Desfazer".
+    const apply = (value) => { skipNextSave.current = false; (replaceData || setData)(value); };
     if (!db) { apply(restored); showToast(okMessage); return; }
     setRestoring(true);
     try {
@@ -424,6 +427,13 @@ export default function SettingsTab({
     } finally { setRestoring(false); }
   };
 
+  // No formato novo, um item inválido (data vazia, id repetido, valor com 3 casas) travaria a gravação:
+  // o arquivo é recusado antes de qualquer cópia ou confirmação.
+  const cloudRejection = (restored) => {
+    if (storeMode !== "cloud") return null;
+    try { toDocs(restored); return null; } catch (err) { return err?.message || "dados inválidos"; }
+  };
+
   const importData = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -432,6 +442,8 @@ export default function SettingsTab({
       let restored;
       try { const parsed = JSON.parse(r.result); restored = migrateData ? migrateData(parsed) : parsed; }
       catch (e2) { showToast("Arquivo inválido"); return; }
+      const bad = cloudRejection(restored);
+      if (bad) { showToast("Backup recusado: " + bad); return; }
       if (!window.confirm("Substituir TODOS os dados atuais pelos deste arquivo? Os dados atuais serão substituídos; uma cópia de segurança deles é guardada antes.")) return;
       safeRestore(restored, "arquivo", "Backup importado. O estado anterior ficou guardado.");
     };
@@ -452,8 +464,11 @@ export default function SettingsTab({
     const [y, m, d] = b.date.split("-");
     const br = `${d}/${m}/${y}`;
     if (!window.confirm(`Restaurar a cópia de ${br} (${b.transactions} lançamentos)? Os dados atuais serão substituídos; uma cópia de segurança deles é guardada antes.`)) return;
+    const restoredDaily = migrateData ? migrateData(b.data) : b.data;
+    const badDaily = cloudRejection(restoredDaily);
+    if (badDaily) { setDailyList(null); showToast("Cópia recusada: " + badDaily); return; }
     setDailyList(null);
-    await safeRestore(migrateData ? migrateData(b.data) : b.data, "diaria", `Cópia de ${br} restaurada. O estado anterior ficou guardado.`);
+    await safeRestore(restoredDaily, "diaria", `Cópia de ${br} restaurada. O estado anterior ficou guardado.`);
   };
 
   const catalogPanel = (key, scope, title, subtitle, merge = true) => {

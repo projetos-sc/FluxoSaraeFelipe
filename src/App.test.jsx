@@ -77,6 +77,23 @@ describe("carga sem rede", () => {
     expect(screen.queryByText(/ZZLocal/)).toBeNull();
   });
 
+  it("documento EXISTENTE vindo do cache (possivelmente velho) não vira dado nem escrita", async () => {
+    render(<App />);
+    await login(A);
+    const doc = docWith("ZZDoCache");
+    await act(async () => { h.snap.ok({ ...doc, metadata: { fromCache: true } }); });
+    expect(screen.queryByText(/ZZDoCache/)).toBeNull();
+    expect(h.setDoc).not.toHaveBeenCalled();
+  });
+
+  it("o mesmo documento vindo do servidor depois do cache é carregado", async () => {
+    render(<App />);
+    await login(A);
+    await act(async () => { h.snap.ok({ ...docWith("ZZDoServidor"), metadata: { fromCache: true } }); });
+    await act(async () => { h.snap.ok(docWith("ZZDoServidor")); });
+    await waitFor(() => expect(screen.getAllByText(/ZZDoServidor/).length).toBeGreaterThan(0));
+  });
+
   it("sem resposta do servidor em 15 s mostra erro com Tentar de novo", async () => {
     vi.useFakeTimers();
     render(<App />);

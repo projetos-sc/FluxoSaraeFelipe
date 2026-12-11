@@ -7,27 +7,32 @@ import { diffItems, applyUndo, createUndoStack } from "./undo";
  */
 export function useUndo({ data, setData, enabled, limit = 10 }) {
   const stackRef = useRef(createUndoStack(limit));
-  const localRef = useRef(false);
-  const prevRef = useRef(null);
+  // Estado novo produzido por uma ação do usuário -> itens que ela removeu. Idempotente (WeakMap), então
+  // atualizadores chamados duas vezes pelo React não duplicam nada, e uma ação que devolve o mesmo
+  // estado não deixa marca nenhuma para a próxima mudança (que pode ter vindo de outro aparelho).
+  const removalsRef = useRef(new WeakMap());
   const nextId = useRef(0);
   const [offer, setOffer] = useState(null);
 
   const trackedSetData = useCallback((updater) => {
-    localRef.current = true;
-    setData(updater);
+    setData((prev) => {
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      if (prev && next && next !== prev && typeof next === "object") {
+        const { removed } = diffItems(prev, next);
+        if (removed.length) removalsRef.current.set(next, removed);
+      }
+      return next;
+    });
   }, [setData]);
 
   useEffect(() => {
-    const prev = prevRef.current;
-    prevRef.current = data;
-    if (!enabled || !data || !prev || !localRef.current) { if (!data) localRef.current = false; return; }
-    localRef.current = false;
-    const { removed } = diffItems(prev, data);
-    if (removed.length) {
-      stackRef.current.push(removed);
-      nextId.current += 1;
-      setOffer({ id: nextId.current, count: removed.length });
-    }
+    if (!enabled || !data || typeof data !== "object") return;
+    const removed = removalsRef.current.get(data);
+    if (!removed) return;
+    removalsRef.current.delete(data);
+    stackRef.current.push(removed);
+    nextId.current += 1;
+    setOffer({ id: nextId.current, count: removed.length });
   }, [data, enabled]);
 
   const undo = useCallback(() => {

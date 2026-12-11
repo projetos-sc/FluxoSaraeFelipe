@@ -72,4 +72,22 @@ describe("useUndo", () => {
     act(() => result.current.undo());
     expect(result.current.data.transactions).toHaveLength(1);
   });
+
+  it("ação local que não muda nada NÃO faz a remoção seguinte (de outro aparelho) virar Desfazer", () => {
+    const { result } = renderHook(() => useHost());
+    act(() => result.current.trackedSetData((p) => p)); // ex.: categoria duplicada, devolve o mesmo estado
+    act(() => result.current.rawSetData((p) => ({ ...p, transactions: [] }))); // chegada de um snapshot remoto
+    expect(result.current.data.transactions).toEqual([]);
+    expect(result.current.offer).toBeNull();
+  });
+
+  it("remoção local e remoção remota no mesmo ciclo: só a local conta", () => {
+    const { result } = renderHook(() => useHost());
+    act(() => {
+      result.current.trackedSetData((p) => ({ ...p, goals: [] }));
+    });
+    expect(result.current.offer).toMatchObject({ count: 1 });
+    act(() => result.current.rawSetData((p) => ({ ...p, transactions: [] })));
+    expect(result.current.offer).toMatchObject({ count: 1 });
+  });
 });

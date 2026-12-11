@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { planMigration, runMigration, readLegacyData } from "../lib/store/migrate";
 import { rollbackToLegacy } from "../lib/store/rollback";
 import { fmtCurrency } from "../lib/format";
@@ -27,6 +27,14 @@ export default function StoreMigrationCard({ data, db, appId, storeMode = "legac
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState(null); // { ok, text }
 
+  // Depois de migrar ou voltar, este aparelho ainda estaria no formato antigo: recarrega sozinho para que
+  // nenhuma edição feita nesse intervalo vá para o documento errado. O botão continua para quem não quiser esperar.
+  useEffect(() => {
+    if (!outcome?.ok) return undefined;
+    const t = setTimeout(reload, 3000);
+    return () => clearTimeout(t);
+  }, [outcome]);
+
   const migrate = async () => {
     const msg =
       "Migrar para o novo formato?\n\n" +
@@ -38,7 +46,7 @@ export default function StoreMigrationCard({ data, db, appId, storeMode = "legac
     setOutcome(null);
     try {
       const res = await runMigration({ db, appId, currentData: data, deps: { readLegacy: () => readLegacyData({ db, appId }) } });
-      setOutcome({ ok: true, text: `Migração concluída (${res?.docCount ?? "?"} documentos). Recarregue o app agora, e depois no outro aparelho.` });
+      setOutcome({ ok: true, text: `Migração concluída (${res?.docCount ?? "?"} documentos). O app vai recarregar sozinho em instantes; depois reabra o outro aparelho.` });
     } catch (e) {
       setOutcome({ ok: false, text: e?.message || "A migração falhou. Nada foi alterado no formato antigo." });
     } finally {
@@ -55,8 +63,8 @@ export default function StoreMigrationCard({ data, db, appId, storeMode = "legac
     setBusy(true);
     setOutcome(null);
     try {
-      await rollbackToLegacy({ db, appId, currentData: data });
-      setOutcome({ ok: true, text: "Voltamos ao formato antigo. Recarregue o app agora, e depois no outro aparelho." });
+      await rollbackToLegacy({ db, appId, currentData: data, deps: { readLegacy: () => readLegacyData({ db, appId }) } });
+      setOutcome({ ok: true, text: "Voltamos ao formato antigo. O app vai recarregar sozinho em instantes; depois reabra o outro aparelho." });
     } catch (e) {
       setOutcome({ ok: false, text: e?.message || "Não foi possível voltar ao formato antigo." });
     } finally {

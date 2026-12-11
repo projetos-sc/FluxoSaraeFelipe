@@ -46,6 +46,21 @@ describe("firebase: cache local persistente", () => {
     expect(m.clearIndexedDbPersistence).toHaveBeenCalled();
   });
 
+  it("se apagar o cache falhar depois de encerrar o Firestore, ainda devolve true (a página precisa recarregar)", async () => {
+    m.initializeFirestore.mockReturnValue({ kind: "persistente-db" });
+    m.clearIndexedDbPersistence.mockRejectedValueOnce(new Error("outra aba aberta"));
+    const f = await load();
+    await expect(f.clearFirestoreCache()).resolves.toBe(true);
+    expect(m.terminate).toHaveBeenCalled();
+  });
+
+  it("se nem encerrar o Firestore for possível, devolve false (nada a recarregar)", async () => {
+    m.initializeFirestore.mockReturnValue({ kind: "persistente-db" });
+    m.terminate.mockRejectedValueOnce(new Error("x"));
+    const f = await load();
+    await expect(f.clearFirestoreCache()).resolves.toBe(false);
+  });
+
   it("clearFirestoreCache não faz nada sem cache persistente", async () => {
     m.initializeFirestore.mockImplementation(() => { throw new Error("x"); });
     const f = await load();

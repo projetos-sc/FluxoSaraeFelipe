@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import { sampleData } from "./test/fixtures";
 import SettingsTab from "./SettingsCenter";
 import { migrateData } from "./dataConfig";
@@ -97,5 +97,42 @@ describe("Ajustes: formato novo ativo", () => {
     open(sampleData(), "cloud");
     fireEvent.click(screen.getByText("Voltar ao formato antigo"));
     expect(await screen.findByText(/negado/)).toBeTruthy();
+  });
+});
+
+describe("Ajustes: recarregar sozinho depois de migrar ou voltar", () => {
+  let reload;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    reload = vi.fn();
+    Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, reload } });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("migração concluída recarrega a página sozinha em poucos segundos", async () => {
+    m.runMigration.mockResolvedValue({ ok: true, docCount: 14 });
+    open();
+    fireEvent.click(screen.getByText("Simular migração"));
+    await act(async () => { fireEvent.click(screen.getByText("Migrar agora")); });
+    expect(reload).not.toHaveBeenCalled();
+    await act(async () => { vi.advanceTimersByTime(4000); });
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("falha na migração não recarrega", async () => {
+    m.runMigration.mockRejectedValue(new Error("falhou"));
+    open();
+    fireEvent.click(screen.getByText("Simular migração"));
+    await act(async () => { fireEvent.click(screen.getByText("Migrar agora")); });
+    await act(async () => { vi.advanceTimersByTime(10000); });
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("voltar ao formato antigo concluído também recarrega sozinho", async () => {
+    m.rollbackToLegacy.mockResolvedValue(undefined);
+    open(sampleData(), "cloud");
+    await act(async () => { fireEvent.click(screen.getByText("Voltar ao formato antigo")); });
+    await act(async () => { vi.advanceTimersByTime(4000); });
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

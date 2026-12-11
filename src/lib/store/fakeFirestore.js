@@ -95,6 +95,12 @@ export function createFakeFirestore() {
     docs.set(docId, content);
     for (const l of listeners) l.deliver(new Map([[docId, existed ? "modified" : "added"]]), false);
   };
+  // Simula outro aparelho apagando um documento inteiro (ex.: o marcador "meta" na volta ao formato antigo).
+  fake.remoteDeleteDoc = (docId) => {
+    if (!docs.has(docId)) return;
+    docs.delete(docId);
+    for (const l of listeners) l.deliver(new Map([[docId, "removed"]]), false);
+  };
   fake.seed = (docId, content) => { docs.set(docId, clone(content)); };
   return fake;
 }

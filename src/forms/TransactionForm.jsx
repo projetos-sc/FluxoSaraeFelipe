@@ -40,6 +40,7 @@ export default function TransactionForm({ modal, onClose, data, addItem, updateI
       showToast("Preencha perfil, categoria e conta");
       return;
     }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { showToast("Informe a data do lançamento"); return; }
     const amountValue = parsePositiveMoney(amount);
     if (amountValue === null) { showToast(INVALID_AMOUNT_MESSAGE); return; }
     const cat = getProfileCatalog(data, catKey, profileKey, true).find((c) => c.id === categoryId);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { doc, setDoc, onSnapshot, getDoc } from "firebase/firestore";
+import { doc, setDoc, onSnapshot, getDoc, getDocFromServer } from "firebase/firestore";
 import { DEFAULT_STATE, migrateData } from "../../dataConfig";
 import { LOCAL_GOOD_BACKUP_KEY, LOCAL_PREVIOUS_BACKUP_KEY, clonePersistedData, hasMeaningfulUserData, readLocalBackup, writeLocalBackup } from "../localBackup";
 import { db, appId, LEGACY_APP_IDS } from "../firebase";
@@ -154,8 +154,9 @@ export function useLegacyData({ user: userProp, enabled = true, showToast }) {
 
     const unsubscribe = onSnapshot(docRef, (snapshot) => {
       if (!active) return;
-      // Sem rede, o SDK entrega um "vazio" vindo do cache. Isso NÃO é a nuvem: nunca pode virar escrita.
-      if (!snapshot.exists() && snapshot.metadata?.fromCache) return;
+      // Um snapshot vindo do cache (vazio ou possivelmente velho) NÃO é a nuvem: nunca vira dado nem escrita.
+      // O SDK dispara de novo quando o servidor responde.
+      if (snapshot.metadata?.fromCache) return;
       hydrate(snapshot).catch((err) => {
         if (!active) return;
         console.error("Hydration error", err);
@@ -198,6 +199,23 @@ export function useLegacyData({ user: userProp, enabled = true, showToast }) {
       try {
         const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'finances', 'shared_state');
         const backupRef = doc(db, 'artifacts', appId, 'public', 'data', 'finances', 'shared_state_backup_weekly');
+
+        // Outro aparelho pode ter migrado para o formato novo depois que este abriu. Gravar aqui criaria
+        // edições invisíveis (e a volta ao formato antigo as sobrescreveria). Confere o marcador no servidor
+        // antes de gravar; sem conseguir conferir, não grava.
+        try {
+          const marker = await getDocFromServer(doc(db, 'artifacts', appId, 'public', 'data', 'v2', 'meta'));
+          if (marker.exists()) {
+            setSyncStatus("error");
+            showToast("Seus dados foram migrados para o formato novo. Recarregando…");
+            setTimeout(() => window.location.reload(), 2500);
+            return;
+          }
+        } catch (markerError) {
+          console.warn("Não foi possível conferir o formato de armazenamento; nada foi gravado:", markerError);
+          setSyncStatus("error");
+          return;
+        }
 
         if (previousData && hasMeaningfulUserData(previousData)) {
           writeLocalBackup(LOCAL_PREVIOUS_BACKUP_KEY, previousData);

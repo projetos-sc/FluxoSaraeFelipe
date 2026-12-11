@@ -43,10 +43,16 @@ export async function clearFirestoreCache() {
   if (!db || !persistentCache) return false;
   try {
     await terminate(db);
-    await clearIndexedDbPersistence(db);
-    return true;
   } catch (e) {
-    console.warn("Não foi possível apagar o cache local do Firestore:", e);
+    console.warn("Não foi possível encerrar o Firestore:", e);
     return false;
   }
+  // Depois de encerrar, o Firestore não serve mais para nada: a página precisa recarregar mesmo que
+  // apagar o cache falhe (por exemplo, com outra aba aberta). O cache então é limpo na próxima saída.
+  try {
+    await clearIndexedDbPersistence(db);
+  } catch (e) {
+    console.warn("Não foi possível apagar o cache local do Firestore:", e);
+  }
+  return true;
 }

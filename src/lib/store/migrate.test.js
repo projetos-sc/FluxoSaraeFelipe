@@ -195,4 +195,17 @@ describe("planMigration: conferência item a item", () => {
     });
     expect(report.ok).toBe(true);
   });
+
+  it("mudança só de status/descrição em outro aparelho (mesmas contagens e somas) também recusa", async () => {
+    const fake = createFakeFirestore();
+    const saveSafetyCopy = vi.fn(async () => {});
+    const outro = sampleData();
+    outro.transactions[0] = { ...outro.transactions[0], status: outro.transactions[0].status === "paid" ? "pending" : "paid", description: "editado no outro aparelho" };
+    await expect(runMigration({
+      db: fake.db, appId: "app", currentData: sampleData(),
+      deps: { cloudDeps: fake.deps, saveSafetyCopy, readLegacy: async () => outro },
+    })).rejects.toThrow(/outro aparelho/);
+    expect(fake.docs.size).toBe(0);
+    expect(saveSafetyCopy).not.toHaveBeenCalled();
+  });
 });

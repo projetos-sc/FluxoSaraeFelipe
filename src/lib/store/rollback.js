@@ -15,6 +15,12 @@ export async function rollbackToLegacy({ db, appId, currentData, deps = {} }) {
   const store = createCloudStore({ db, appId, deps: deps.cloudDeps });
 
   await save({ db, appId, data: currentData, reason: "volta" });
+  // Um aparelho que ficou no formato antigo pode ter gravado no documento antigo depois da migração:
+  // guarda esse conteúdo antes de sobrescrevê-lo, para nada se perder em silêncio.
+  if (deps.readLegacy) {
+    const atual = await deps.readLegacy();
+    if (atual) await save({ db, appId, data: atual, reason: "legado-antes-da-volta" });
+  }
   await write(docOf(db, "artifacts", appId, "public", "data", "finances", "shared_state"), clonePersistedData(currentData));
   await store.removeMarker();
 }

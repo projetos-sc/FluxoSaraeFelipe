@@ -112,7 +112,7 @@ export async function runMigration({ db, appId, currentData, deps = {} }) {
   // Se outro aparelho mexeu no documento antigo desde que esta tela carregou, a migração perderia essa mudança.
   if (deps.readLegacy) {
     const fresh = await deps.readLegacy();
-    if (fresh && stable(summarize(fresh)) !== stable(summarize(currentData))) {
+    if (fresh && stable(clonePersistedData(fresh)) !== stable(clonePersistedData(currentData))) {
       throw new MigrationError("Os dados mudaram em outro aparelho. Recarregue o app e simule de novo antes de migrar.", report);
     }
   }

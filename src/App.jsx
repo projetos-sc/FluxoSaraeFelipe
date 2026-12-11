@@ -81,7 +81,11 @@ export default function App() {
   const showToast = useCallback((msg) => { setToast(msg); setTimeout(() => setToast(null), 2500); }, []);
   const mode = useStoreMode({ user, db, appId });
   const legacy = useLegacyData({ user, enabled: mode === "legacy", showToast });
-  const cloud = useCloudData({ user, db, appId, enabled: mode === "cloud" });
+  const cloud = useCloudData({
+    user, db, appId, enabled: mode === "cloud",
+    // Outro aparelho voltou ao formato antigo: este para de gravar e recarrega para ler o formato certo.
+    onMarkerRemoved: () => { showToast("Os dados voltaram ao formato antigo em outro aparelho. Recarregando…"); setTimeout(() => window.location.reload(), 2500); },
+  });
   const cloudSkipRef = useRef(false);
   const isCloud = mode === "cloud";
   const data = isCloud ? cloud.data : legacy.data;
@@ -93,6 +97,7 @@ export default function App() {
   const deniedByStore = mode === "denied" || (isCloud ? cloud.status === "denied" : legacy.accessDenied);
   const undo = useUndo({ data, setData: rawSetData, enabled: isCloud });
   const setData = isCloud ? undo.trackedSetData : rawSetData;
+  const replaceData = useCallback((value) => { rawSetData(value); undo.dismiss(); }, [rawSetData, undo.dismiss]);
   const [theme, setTheme] = useState("light");
   const [isDesktop, setIsDesktop] = useState(false);
   const containerRef = useRef(null);
@@ -231,7 +236,7 @@ export default function App() {
 
       {tab === "cards" && <CardsTab data={viewData} month={month} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} paidStatements={data.paidStatements || {}} togglePaidStatement={togglePaidStatement} showToast={showToast} setData={setData} />}
       {tab === "investments" && <InvestmentsTab data={viewData} profileFilter={profileFilter} profileName={profileName} setModal={setModal} removeItem={removeItem} updateItem={updateItem} showToast={showToast} setData={setData} />}
-      {tab === "settings" && <SettingsTab data={data} setData={setData} showToast={showToast} skipNextSave={skipNextSave} setModal={setModal} db={db} appId={appId} contextTab={settingsContext} profileFilter={profileFilter} migrateData={migrateData} user={user} onSignOut={signOutUser} storeMode={mode} />}
+      {tab === "settings" && <SettingsTab data={data} setData={setData} showToast={showToast} skipNextSave={skipNextSave} setModal={setModal} db={db} appId={appId} contextTab={settingsContext} profileFilter={profileFilter} migrateData={migrateData} user={user} onSignOut={signOutUser} storeMode={mode} replaceData={replaceData} />}
     </div>
   );
 

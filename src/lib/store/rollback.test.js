@@ -47,4 +47,39 @@ describe("rollbackToLegacy", () => {
     await expect(rollbackToLegacy({ db: f2.db, appId: "app", currentData: sampleData(), deps: { cloudDeps: deps, saveSafetyCopy: vi.fn(), setDoc: vi.fn(), doc: (_d, ...p) => ({ path: p.join("/") }) } })).rejects.toThrow("nao removeu");
     expect(f2.docs.has("meta")).toBe(true);
   });
+
+  it("guarda uma cópia do documento antigo atual antes de sobrescrevê-lo", async () => {
+    const { saveSafetyCopy, setDoc, order } = setup();
+    const fake = createFakeFirestore();
+    fake.seed("meta", { version: 2 });
+    const legado = sampleData();
+    legado.transactions[0] = { ...legado.transactions[0], description: "editado por um aparelho antigo" };
+    const copias = [];
+    const save = vi.fn(async (a) => { copias.push(a.reason); });
+    const write = vi.fn(async () => { copias.push("grava-legado"); });
+    const doc = (_db, ...p) => ({ path: p.join("/") });
+    await rollbackToLegacy({
+      db: fake.db, appId: "app", currentData: sampleData(),
+      deps: { cloudDeps: fake.deps, saveSafetyCopy: save, setDoc: write, doc, readLegacy: async () => legado },
+    });
+    expect(copias).toEqual(["volta", "legado-antes-da-volta", "grava-legado"]);
+    expect(save.mock.calls[1][0].data.transactions[0].description).toBe("editado por um aparelho antigo");
+    expect(saveSafetyCopy).not.toHaveBeenCalled();
+    expect(setDoc).not.toHaveBeenCalled();
+    expect(order).toEqual([]);
+  });
+
+  it("falha ao guardar a cópia do documento antigo: nada é sobrescrito", async () => {
+    const fake = createFakeFirestore();
+    fake.seed("meta", { version: 2 });
+    const save = vi.fn(async (a) => { if (a.reason === "legado-antes-da-volta") throw new Error("sem rede"); });
+    const write = vi.fn(async () => {});
+    const doc = (_db, ...p) => ({ path: p.join("/") });
+    await expect(rollbackToLegacy({
+      db: fake.db, appId: "app", currentData: sampleData(),
+      deps: { cloudDeps: fake.deps, saveSafetyCopy: save, setDoc: write, doc, readLegacy: async () => sampleData() },
+    })).rejects.toThrow("sem rede");
+    expect(write).not.toHaveBeenCalled();
+    expect(fake.docs.has("meta")).toBe(true);
+  });
 });
