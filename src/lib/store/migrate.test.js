@@ -128,4 +128,49 @@ describe("runMigration", () => {
     expect(paths.some((p) => p.includes("finances"))).toBe(false);
     expect(paths.every((p) => p.includes("/v2"))).toBe(true);
   });
+
+  it("nova tentativa com dados que mudaram: não sobra lançamento no mês antigo", async () => {
+    let n = 0;
+    let failMarker = true;
+    const { fake, run } = setup({
+      writeBatch: (db) => {
+        const b = fake.deps.writeBatch(db);
+        const c = b.commit;
+        b.commit = async () => { n += 1; if (failMarker && n === 2) throw new Error("marcador falhou"); return c(); };
+        return b;
+      },
+    });
+    await expect(run()).rejects.toThrow("marcador falhou");
+    failMarker = false;
+    const mudado = sampleData();
+    mudado.transactions[0].date = "2026-11-05";
+    const report = await run(mudado);
+    expect(report.ok).toBe(true);
+    expect(fake.docs.get("tx-2026-12").items).toEqual({});
+    expect(Object.keys(fake.docs.get("tx-2026-11").items)).toEqual(["t1"]);
+  });
+
+  it("releitura com texto alterado (mesmas somas e chaves): não grava o marcador", async () => {
+    const { fake, run } = setup({
+      getDocsFromServer: async () => ({
+        docs: [...fake.docs.entries()].map(([id, c]) => {
+          const copy = JSON.parse(JSON.stringify(c));
+          if (id === "tx-2026-12") copy.items.t1.description = "OUTRA COISA";
+          return { id, data: () => copy };
+        }),
+      }),
+    });
+    await expect(run()).rejects.toThrow(/confer/);
+    expect(fake.docs.has("meta")).toBe(false);
+  });
+});
+
+describe("planMigration: conferência item a item", () => {
+  it("ruído de ponto flutuante (0.1+0.2) é aceito e vira 30 centavos", () => {
+    const x = sampleData();
+    x.transactions[0].amount = 0.1 + 0.2;
+    const { docs, report } = planMigration(x);
+    expect(report.ok).toBe(true);
+    expect(docs.get("tx-2026-12").items.t1.amount).toBe(30);
+  });
 });

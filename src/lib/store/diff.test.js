@@ -56,4 +56,22 @@ describe("diffDocs", () => {
     b.goals[0] = Object.fromEntries(Object.entries(b.goals[0]).reverse());
     expect(diffDocs(docsOf(a), docsOf(b))).toEqual([]);
   });
+
+  it("mudar um lançamento de mês grava no mês novo ANTES de remover do antigo", () => {
+    const a = sampleData();
+    const b = sampleData();
+    b.transactions[0].date = "2026-11-05";
+    const ops = diffDocs(docsOf(a), docsOf(b));
+    expect(ops.map((o) => (o.remove ? "remove" : "set"))).toEqual(["set", "remove"]);
+    expect(ops[0].docId).toBe("tx-2026-11");
+    expect(ops[1].docId).toBe("tx-2026-12");
+  });
+
+  it("mudar para um mês posterior também grava antes de remover", () => {
+    const a = sampleData();
+    const b = sampleData();
+    b.transactions[0].date = "2027-01-05";
+    const ops = diffDocs(docsOf(a), docsOf(b));
+    expect(ops.map((o) => (o.remove ? "remove" : "set"))).toEqual(["set", "remove"]);
+  });
 });

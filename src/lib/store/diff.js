@@ -22,5 +22,6 @@ export function diffDocs(prev, next) {
       }
     }
   }
-  return ops;
+  // Gravações antes de remoções: se algo falhar no meio, sobra uma cópia (que a leitura descarta), nunca falta o item.
+  return [...ops.filter((o) => !o.remove), ...ops.filter((o) => o.remove)];
 }

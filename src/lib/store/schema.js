@@ -7,7 +7,7 @@ const CATALOG = { key: "id", money: [], keepOrder: true };
 export const KINDS = {
   transactions: { key: "id", bucket: "month", dateField: "date", money: ["amount"] },
   cards: { key: "id", money: [] },
-  cardPurchases: { key: "id", money: ["totalAmount"] },
+  cardPurchases: { key: "id", shards: 8, money: ["totalAmount"] },
   investments: { key: "id", money: ["investedAmount", "marketValue"] },
   goals: { key: "id", money: ["targetAmount", "currentAmount"] },
   netWorthHistory: { key: "month", money: ["total", "byProfile.p1", "byProfile.p2", "byProfile.p3"] },
@@ -44,6 +44,13 @@ const validDate = (s) => {
   const d = Number(m[3]);
   return mo >= 1 && mo <= 12 && d >= 1 && d <= 31;
 };
+
+// Hash fixo do id (FNV-1a): o mesmo item cai sempre no mesmo documento.
+function shardOf(key, shards) {
+  let h = 2166136261;
+  for (const ch of String(key)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }
+  return (h >>> 0) % shards;
+}
 
 const getPath = (obj, path) => path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
 function setPath(obj, path, value) {
@@ -89,7 +96,7 @@ export function toDocs(data) {
   for (const [kind, spec] of Object.entries(KINDS)) {
     const list = Array.isArray(data?.[kind]) ? data[kind] : [];
     const seen = new Set();
-    if (!spec.bucket) docs.set(`list-${kind}`, { items: {} });
+    if (!spec.bucket && !spec.shards) docs.set(`list-${kind}`, { items: {} });
     for (const [index, original] of list.entries()) {
       const key = original?.[spec.key];
       const problem = keyProblem(key);
@@ -97,7 +104,8 @@ export function toDocs(data) {
       const k = String(key);
       if (seen.has(k)) { errors.push({ kind, key: k, reason: "identificador repetido" }); continue; }
       seen.add(k);
-      let docId = `list-${kind}`;
+      let docId = spec.shards ? `list-${kind}-${shardOf(k, spec.shards)}` : `list-${kind}`;
+      if (spec.shards && !docs.has(docId)) docs.set(docId, { items: {} });
       if (spec.bucket) {
         const date = original[spec.dateField];
         if (!validDate(date)) { errors.push({ kind, key: k, reason: `data inválida (${spec.dateField})` }); continue; }
@@ -159,10 +167,14 @@ export function fromDocs(docs) {
     let list;
     if (spec.bucket) {
       const ids = [...docs.keys()].filter((id) => id.startsWith("tx-")).sort();
-      list = ids.flatMap((id) => itemsOf(docs.get(id), spec));
+      // Se o mesmo lançamento aparecer em dois meses (troca de mês interrompida ou feita em outro aparelho), vale o bloco mais novo.
+      const byId = new Map();
+      for (const id of ids) for (const it of itemsOf(docs.get(id), spec)) byId.set(String(it[spec.key]), it);
+      list = [...byId.values()];
       list.sort((a, b) => String(a[spec.dateField]).localeCompare(String(b[spec.dateField])) || byKey(spec)(a, b));
     } else {
-      list = itemsOf(docs.get(`list-${kind}`), spec);
+      const ids = [...docs.keys()].filter((id) => id === `list-${kind}` || id.startsWith(`list-${kind}-`)).sort();
+      list = ids.flatMap((id) => itemsOf(docs.get(id), spec));
       if (spec.keepOrder) {
         list.sort((a, b) => (a._o ?? Infinity) - (b._o ?? Infinity) || byKey(spec)(a, b));
         list.forEach((it) => { delete it._o; });

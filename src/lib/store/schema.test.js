@@ -133,3 +133,27 @@ describe("schema: recusa o que não dá para guardar sem perder", () => {
     expect(erro(x).details.length).toBe(2);
   });
 });
+
+describe("schema: duplicata entre blocos e compras divididas", () => {
+  it("o mesmo lançamento em dois meses volta uma vez só (bloco mais novo) e dá para gravar de novo", () => {
+    const x = sampleData();
+    const docs = toDocs(x);
+    docs.set("tx-2026-11", { items: { t1: { ...docs.get("tx-2026-12").items.t1, date: "2026-11-05", amount: 4000 } } });
+    const back = fromDocs(docs);
+    expect(back.transactions.filter((t) => t.id === "t1")).toHaveLength(1);
+    expect(back.transactions[0].amount).toBe(5000);
+    expect(() => toDocs(back)).not.toThrow();
+  });
+
+  it("compras no cartão ficam em até 8 documentos fixos por id e voltam todas", () => {
+    const x = sampleData();
+    x.cardPurchases = Array.from({ length: 50 }, (_, i) => ({ ...x.cardPurchases[0], id: `cp${i}` }));
+    const docs = toDocs(x);
+    const ids = [...docs.keys()].filter((k) => k.startsWith("list-cardPurchases"));
+    expect(ids.length).toBeGreaterThan(1);
+    expect(ids.length).toBeLessThanOrEqual(8);
+    expect(ids.every((k) => /^list-cardPurchases-[0-7]$/.test(k))).toBe(true);
+    expect(toDocs({ ...x }).get(ids[0])).toEqual(docs.get(ids[0]));
+    expect(fromDocs(docs).cardPurchases.map((p) => p.id).sort()).toEqual(x.cardPurchases.map((p) => p.id).sort());
+  });
+});

@@ -2,7 +2,7 @@ import { doc, setDoc } from "firebase/firestore";
 import { KINDS, toDocs, fromDocs, SchemaError, docSizeBytes } from "./schema";
 import { diffDocs, stable } from "./diff";
 import { createCloudStore } from "./cloudStore";
-import { toCents } from "../money";
+import { toCents, fromCents } from "../money";
 import { clonePersistedData } from "../localBackup";
 
 const MAX_DOC_BYTES = 900 * 1024; // folga sobre o limite de 1 MB do Firestore
@@ -37,6 +37,23 @@ function summarize(data) {
   return { counts, sumsCents };
 }
 
+const setPath = (obj, path, value) => {
+  const keys = path.split(".");
+  let o = obj;
+  for (let i = 0; i < keys.length - 1; i++) { o = o?.[keys[i]]; if (o == null || typeof o !== "object") return; }
+  o[keys[keys.length - 1]] = value;
+};
+
+// Item como deve voltar: cópia JSON, com o dinheiro arredondado a centavos.
+function normalizedItem(item, spec) {
+  const copy = clonePersistedData(item);
+  for (const path of spec.money) {
+    const v = getPath(copy, path);
+    if (typeof v === "number") setPath(copy, path, fromCents(toCents(v)));
+  }
+  return copy;
+}
+
 const keysOf = (data, kind) => (Array.isArray(data?.[kind]) ? data[kind] : []).map((it) => String(it?.[KINDS[kind].key])).sort();
 
 // Diferenças entre o estado original e o reconstruído a partir dos documentos.
@@ -46,7 +63,14 @@ function mismatches(legacy, back) {
   const b = summarize(back);
   if (stable(a) !== stable(b)) out.push("contagens ou somas diferentes depois da conversão");
   for (const kind of Object.keys(KINDS)) {
-    if (stable(keysOf(legacy, kind)) !== stable(keysOf(back, kind))) out.push(`itens de ${kind} diferentes`);
+    if (stable(keysOf(legacy, kind)) !== stable(keysOf(back, kind))) { out.push(`itens de ${kind} diferentes`); continue; }
+    const spec = KINDS[kind];
+    const backByKey = new Map((back?.[kind] || []).map((it) => [String(it?.[spec.key]), it]));
+    for (const item of legacy?.[kind] || []) {
+      const mine = normalizedItem(item, spec);
+      if (spec.keepOrder) delete mine._o;
+      if (stable(mine) !== stable(backByKey.get(String(item[spec.key])))) { out.push(`conteúdo de um item de ${kind} diferente (${item[spec.key]})`); break; }
+    }
   }
   for (const [name, value] of Object.entries(legacy || {})) {
     if (KINDS[name] || value === undefined) continue;
@@ -92,7 +116,10 @@ export async function runMigration({ db, appId, currentData, deps = {} }) {
   if (!report.ok) throw new MigrationError("A simulação encontrou problemas; nada foi gravado.", report);
 
   await saveSafetyCopy({ db, appId, data: currentData, reason: "migracao" });
-  await store.commit(diffDocs(new Map(), docs));
+  // Compara com o que já existe em v2 (de uma tentativa anterior), para remover o que sobrou.
+  const existing = await store.loadAll();
+  existing.delete("meta");
+  await store.commit(diffDocs(existing, docs));
 
   const reread = await store.loadAll();
   const problems = mismatches(currentData, fromDocs(reread));
