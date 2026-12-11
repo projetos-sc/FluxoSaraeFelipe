@@ -99,4 +99,37 @@ describe("backupDocs", () => {
     const old = { date: "2026-01-01", data: clonePersistedData(sampleData()) };
     expect(await readBackupData({ db: {}, appId: "app", id: "2026-01-01", main: old, deps })).toEqual(old.data);
   });
+
+  it("duas gravações da mesma cópia ao mesmo tempo nunca viram uma mistura silenciosa", async () => {
+    const { store, deps } = fakeDb();
+    // cada gravação espera a outra na parte 0, para as partes de A e de B se intercalarem de verdade
+    let arrived = 0; let go; const both = new Promise((r) => { go = r; });
+    const sync = { ...deps, setDoc: async (ref, v) => {
+      if (ref.path.endsWith("__p0")) { arrived += 1; if (arrived === 2) go(); await both; }
+      // a parte 1 de A chega depois da de B: a parte 0 fica de B e a parte 1 fica de A
+      if (ref.path.endsWith("__p1") && String(v.text).includes("aaa")) await new Promise((r) => setTimeout(r, 20));
+      return deps.setDoc(ref, v);
+    } };
+    const a = bigData("aaa"); const b = bigData("bbbbbb");
+    await Promise.all([
+      writeBackupDoc({ db: {}, appId: "app", id: "2026-12-11", fields: {}, data: a, deps: sync }),
+      writeBackupDoc({ db: {}, appId: "app", id: "2026-12-11", fields: {}, data: b, deps: sync }),
+    ]);
+    const main = store.get(BASE + "2026-12-11");
+    let result; let message = "";
+    try { result = await readBackupData({ db: {}, appId: "app", id: "2026-12-11", main, deps }); } catch (e) { message = e.message; }
+    if (result) {
+      const kinds = new Set(result.transactions.map((t) => t.description.replace(/\d+$/, "")));
+      expect(kinds.size).toBe(1);
+    } else expect(message).toMatch(/corromp|incompleta/i);
+  });
+
+  it("recusa 'parts' absurdo (zero, negativo, não inteiro, enorme) sem travar", async () => {
+    for (const parts of [0, -3, 1.5, NaN, undefined, 1e9]) {
+      const { deps } = fakeDb();
+      const main = { chunked: true, parts };
+      await expect(readBackupData({ db: {}, appId: "app", id: "x", main, deps })).rejects.toThrow(/corromp/i);
+      await expect(deleteBackupDoc({ db: {}, appId: "app", id: "x", main, deps })).resolves.toBeUndefined();
+    }
+  });
 });

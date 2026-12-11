@@ -180,4 +180,21 @@ describe("Ajustes: restaurar cópia diária em partes", () => {
     expect(f.setData).not.toHaveBeenCalled();
     expect(safetyKeys()).toHaveLength(0);
   });
+
+  it("durante a leitura das partes os botões ficam travados, e erro de rede mostra mensagem em português", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    h.store.set(`${BASE}/2026-12-12`, { date: "2026-12-12", savedAt: "x", counts: { transactions: 1, cards: 0 }, chunked: true, parts: 1 });
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    const { getDoc } = await import("firebase/firestore");
+    getDoc.mockImplementationOnce(async () => { await gate; throw new Error("Failed to get document because the client is offline."); });
+    const f = open();
+    fireEvent.click(screen.getByRole("button", { name: /Restaurar cópia diária/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Restaurar 12\/12\/2026/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Restaurar Arquivo/ }).disabled).toBe(true));
+    release();
+    await waitFor(() => expect(f.showToast).toHaveBeenCalledWith("Não foi possível ler a cópia."));
+    expect(f.setData).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Restaurar Arquivo/ }).disabled).toBe(false);
+  });
 });

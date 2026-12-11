@@ -8,6 +8,7 @@ import { toDocs } from "./lib/store/schema";
 import { cardStatementStartMonth } from "./lib/cards";
 import { markExported } from "./lib/exportReminder";
 import { listDailyBackups, restoreWithSafety } from "./lib/restore";
+import { BackupReadError } from "./lib/backupDocs";
 
 const MUTED = "var(--c-muted, #6E6E63)";
 const INK = "var(--c-ink, #1E251D)";
@@ -465,7 +466,13 @@ export default function SettingsTab({
     const br = `${d}/${m}/${y}`;
     if (!window.confirm(`Restaurar a cópia de ${br} (${b.transactions} lançamentos)? Os dados atuais serão substituídos; uma cópia de segurança deles é guardada antes.`)) return;
     let rawDaily;
-    try { rawDaily = await b.load(); } catch (err) { setDailyList(null); showToast(err?.message || "Não foi possível ler a cópia."); return; }
+    setRestoring(true); // trava os botões enquanto as partes são lidas (um segundo clique não dispara outra restauração)
+    try { rawDaily = await b.load(); } catch (err) {
+      setRestoring(false); setDailyList(null);
+      showToast(err instanceof BackupReadError ? err.message : "Não foi possível ler a cópia.");
+      return;
+    }
+    setRestoring(false);
     const restoredDaily = migrateData ? migrateData(rawDaily) : rawDaily;
     const badDaily = cloudRejection(restoredDaily);
     if (badDaily) { setDailyList(null); showToast("Cópia recusada: " + badDaily); return; }
