@@ -3,3 +3,7 @@ dist
 .env*
 *.log
 .DS_Store
+# Nunca versionar chaves de conta de serviço nem backups gerados
+*service-account*.json
+*firebase-adminsdk*.json
+ferramentas/backup-externo/backups/
