@@ -192,6 +192,15 @@ describe("backup diário", () => {
     await act(async () => { h.snap.ok(docWith("ZZPerfilA")); });
     await waitFor(() => expect(screen.getAllByText(/ZZPerfilA/).length).toBeGreaterThan(0));
   });
+
+  it("se a cópia diária falhar, avisa na tela (uma vez por abertura) e o painel continua normal", async () => {
+    h.getDoc.mockRejectedValue(new Error("rede"));
+    render(<App />);
+    await login(A);
+    await act(async () => { h.snap.ok(docWith("ZZPerfilA")); });
+    expect(await screen.findByText(/Não foi possível guardar a cópia diária/)).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByText(/ZZPerfilA/).length).toBeGreaterThan(0));
+  });
 });
 
 describe("lembrete de exportar backup", () => {
