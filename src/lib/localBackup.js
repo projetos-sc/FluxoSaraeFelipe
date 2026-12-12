@@ -1,6 +1,6 @@
 export const LOCAL_GOOD_BACKUP_KEY = "fluxo-casal-last-good-v1";
 export const LOCAL_PREVIOUS_BACKUP_KEY = "fluxo-casal-previous-good-v1";
-export const PERSISTENCE_DATA_KEYS = ["transactions", "cards", "cardPurchases", "investments", "goals", "netWorthHistory"];
+export const PERSISTENCE_DATA_KEYS = ["transactions", "cards", "cardPurchases", "statementPayments", "investments", "goals", "netWorthHistory"];
 
 export function clonePersistedData(value) {
   try {

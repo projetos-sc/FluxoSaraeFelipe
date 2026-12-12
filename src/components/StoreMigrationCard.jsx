@@ -14,6 +14,7 @@ const LABELS = [
   ["transactions", "Lançamentos"],
   ["cards", "Cartões"],
   ["cardPurchases", "Compras no cartão"],
+  ["statementPayments", "Pagamentos de fatura"],
   ["investments", "Investimentos"],
   ["goals", "Metas"],
 ];

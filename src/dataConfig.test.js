@@ -28,3 +28,35 @@ describe("migrateData e configurações", () => {
   it("settings padrão tem o corte 2026-11", () => expect(migrateData({}).settings.cardStatementStartMonth).toBe("2026-11"));
   it("respeita o corte existente", () => expect(migrateData({ settings: { cardStatementStartMonth: "2026-09" } }).settings.cardStatementStartMonth).toBe("2026-09"));
 });
+
+describe("migrateData e pagamentos de fatura", () => {
+  const ok = { id: "sp1", cardId: "c1", month: "2026-12", date: "2026-12-10", amount: 12.34 };
+  it("sem a lista devolve statementPayments vazio", () => {
+    expect(migrateData({}).statementPayments).toEqual([]);
+  });
+  it("lista que não é array vira vazia", () => {
+    expect(migrateData({ statementPayments: "x" }).statementPayments).toEqual([]);
+    expect(migrateData({ statementPayments: { a: 1 } }).statementPayments).toEqual([]);
+  });
+  it("mantém pagamento válido", () => {
+    expect(migrateData({ statementPayments: [ok] }).statementPayments).toEqual([ok]);
+  });
+  it("descarta itens sem id, cardId, mês/data válidos ou com valor não positivo", () => {
+    const bad = [
+      { ...ok, id: "" },
+      { ...ok, id: "b2", cardId: "" },
+      { ...ok, id: "b3", month: "2026-13" },
+      { ...ok, id: "b4", date: "2026-02-31" },
+      { ...ok, id: "b5", date: "texto" },
+      { ...ok, id: "b6", amount: 0 },
+      { ...ok, id: "b7", amount: -5 },
+      { ...ok, id: "b8", amount: "abc" },
+      null,
+    ];
+    expect(migrateData({ statementPayments: [...bad, ok] }).statementPayments).toEqual([ok]);
+  });
+  it("normaliza o valor a centavos", () => {
+    const out = migrateData({ statementPayments: [{ ...ok, amount: 0.1 + 0.2 }] });
+    expect(out.statementPayments[0].amount).toBe(0.3);
+  });
+});

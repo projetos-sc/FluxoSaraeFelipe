@@ -8,6 +8,7 @@ export const KINDS = {
   transactions: { key: "id", bucket: "month", dateField: "date", money: ["amount"] },
   cards: { key: "id", money: [] },
   cardPurchases: { key: "id", shards: 8, money: ["totalAmount"] },
+  statementPayments: { key: "id", money: ["amount"] },
   investments: { key: "id", money: ["investedAmount", "marketValue"] },
   goals: { key: "id", money: ["targetAmount", "currentAmount"] },
   netWorthHistory: { key: "month", money: ["total", "byProfile.p1", "byProfile.p2", "byProfile.p3"] },
