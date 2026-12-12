@@ -187,13 +187,15 @@ export default function TransactionsTab({ data, month, profileFilter, profileNam
                   return (
                     <button
                       onClick={() => {
+                        if (t.isStatementPayment) return;
+                        if (t.isCardStatement && t.hasPayments) { setModal({ type: "statementPayment", cardId: t.cardId, month: t.statementMonth }); return; }
                         if (t.isCardStatement) togglePaidStatement(t.cardId, t.statementMonth);
                         else updateItem("transactions", t.id, { status: status.nextStatus });
                         showToast(status.nextStatus === "pending" ? "Marcado como pendente" : status.nextLabel + " com sucesso");
                       }}
                       className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wide border cursor-pointer hover:opacity-80 transition-opacity"
                       style={{ color, backgroundColor: bg, borderColor: color + "55" }}
-                      title={"Marcar como " + nextLabel.toLowerCase()}
+                      title={t.isStatementPayment ? "Pagamento de fatura; edite em Cartões" : t.isCardStatement && t.hasPayments ? "Pagar o resto da fatura" : "Marcar como " + nextLabel.toLowerCase()}
                     >
                       {label}
                     </button>
