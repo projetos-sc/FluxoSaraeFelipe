@@ -23,7 +23,9 @@ import { useLegacyData } from "./lib/store/useLegacyData";
 import { useCloudData } from "./lib/store/useCloudData";
 import { useUndo } from "./lib/useUndo";
 import UndoToast from "./components/UndoToast";
-import { loadTheme, saveTheme, loadHideValues, saveHideValues } from "./lib/prefs";
+import { loadTheme, saveTheme, loadHideValues, saveHideValues, loadProfileFilter, saveProfileFilter } from "./lib/prefs";
+import SyncDot from "./components/SyncDot";
+import ProfileSwitcher from "./components/ProfileSwitcher";
 import { signOutUser } from "./lib/auth";
 import LoadErrorScreen from "./screens/LoadErrorScreen";
 import LoginScreen from "./screens/LoginScreen";
@@ -67,7 +69,7 @@ export default function App() {
   const [tab, setTab] = useState("dashboard");
   const [moreOpen, setMoreOpen] = useState(false);
   const [settingsContext, setSettingsContext] = useState("dashboard");
-  const [profileFilter, setProfileFilter] = useState("all");
+  const [profileFilter, setProfileFilter] = useState(loadProfileFilter);
   const [month, setMonth] = useState(currentMonthStr());
   const [modal, setModal] = useState(null);
   const [toast, setToast] = useState(null);
@@ -127,6 +129,11 @@ export default function App() {
   }, []);
 
   useEffect(() => { document.documentElement.dataset.privacy = hideValues ? "hidden" : "shown"; }, [hideValues]);
+  // Perfil lembrado que não existe mais (perfil apagado): volta para Juntos.
+  useEffect(() => {
+    if (!data || profileFilter === "all") return;
+    if (!(data.profiles || []).some((p) => p.key === profileFilter)) { setProfileFilter("all"); saveProfileFilter("all"); }
+  }, [profileFilter, data]);
   const toggleHideValues = useCallback(() => { setHideValues((prev) => { saveHideValues(!prev); return !prev; }); }, []);
   const toggleTheme = useCallback(() => { setTheme((prev) => { const next = prev === "light" ? "dark" : "light"; saveTheme(next); return next; }); }, []);
 
@@ -252,21 +259,12 @@ export default function App() {
   const monthNavVisible = ["dashboard", "transactions", "cards"].includes(tab);
   const monthNav = <MonthNav month={month} onChange={setMonth} />;
 
-  const profileChips = (vertical) => (
-    <div className={vertical ? "flex flex-col gap-2" : "flex items-center gap-2 overflow-x-auto pb-1 hide-scrollbar"}>
-      <button onClick={() => setProfileFilter("all")} className={`px-4 py-2 rounded-full text-xs font-bold border shrink-0 cursor-pointer shadow-sm transition-all hover:opacity-90 ${vertical ? "text-left" : ""}`} style={profileFilter === "all" ? { background: accentStyle["--c-couple-grad"] || "var(--c-couple-grad)", color: "#fff", borderColor: "transparent" } : { borderColor: BORDER_SOFT, color: INK, backgroundColor: SURFACE }}>Casal (Visão Geral)</button>
-      {(data.profiles || []).map((p, idx) => {
-        const color = profileColor(data, p.key);
-        const isActive = profileFilter === p.key;
-        const activeGrad = idx === 0
-          ? (theme === "dark" ? "linear-gradient(135deg, #3B82F6, #1E40AF)" : "linear-gradient(135deg, #2563EB, #93C5FD)")
-          : idx === 1
-            ? (theme === "dark" ? "linear-gradient(135deg, #EC4899, #7C3AED)" : "linear-gradient(135deg, #9333EA, #F472B6)")
-            : (theme === "dark" ? "linear-gradient(135deg, #B71C1C, #EF5350)" : "linear-gradient(135deg, #B71C1C, #EF5350)");
-        return <button key={p.key} onClick={() => { setProfileFilter(p.key); if (p.key === "p3" && !["dashboard", "transactions"].includes(tab)) setTab("dashboard"); }} className={`px-4 py-2 rounded-full text-xs font-bold border shrink-0 cursor-pointer shadow-sm transition-all hover:opacity-90 ${vertical ? "text-left" : ""}`} style={isActive ? { background: activeGrad, color: "#fff", borderColor: color } : { borderColor: BORDER_SOFT, color: INK, backgroundColor: SURFACE }}>{p.name}</button>;
-      })}
-    </div>
-  );
+  const selectProfile = (key) => {
+    setProfileFilter(key);
+    saveProfileFilter(key);
+    if (key === "p3" && !["dashboard", "transactions"].includes(tab)) setTab("dashboard");
+  };
+  const profileChips = (vertical) => <ProfileSwitcher data={data} value={profileFilter} onChange={selectProfile} vertical={vertical} />;
 
   const themeToggleBtn = <button onClick={toggleTheme} className="w-10 h-10 rounded-full flex items-center justify-center border shrink-0 bg-transparent cursor-pointer hover:bg-black/5 transition-all shadow-sm" style={{ borderColor: BORDER_SOFT, color: MUTED, backgroundColor: SURFACE }} title={theme === "light" ? "Modo escuro" : "Modo claro"}>{theme === "light" ? <Moon size={18} /> : <Sun size={18} />}</button>;
   const hideValuesBtn = <button onClick={toggleHideValues} aria-label={hideValues ? "Mostrar valores" : "Ocultar valores"} title={hideValues ? "Mostrar valores" : "Ocultar valores (passe o mouse sobre um valor para vê-lo)"} className="w-10 h-10 rounded-full flex items-center justify-center border shrink-0 bg-transparent cursor-pointer hover:bg-black/5 transition-all shadow-sm" style={{ borderColor: BORDER_SOFT, color: MUTED }}>{hideValues ? <EyeOff size={18} /> : <Eye size={18} />}</button>;
@@ -280,10 +278,9 @@ export default function App() {
             <div className="flex items-center gap-3 mb-3">
               <div className="w-10 h-10 rounded-2xl flex items-center justify-center shadow-md text-white" style={{ background: accentStyle["--c-couple-grad"] || "var(--c-couple-grad)" }}><Wallet size={22} /></div>
               <h1 style={{ fontFamily: "'Source Serif 4', serif", background: accentStyle["--c-couple-grad"] || "var(--c-couple-grad)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text", color: "transparent", display: "inline-block" }} className="text-2xl font-black leading-none">Fluxo do Casal</h1>
+              <SyncDot status={syncStatus} />
             </div>
-            <p className="text-xs mb-6 font-medium px-1 flex items-center gap-1.5" style={{ color: MUTED }}>
-              {syncStatus === "connecting" ? "☁️ Conectando..." : syncStatus === "saving" ? "⏳ Sincronizando..." : syncStatus === "error" ? "⚠️ Erro de conexão" : "☁️ Nuvem Sincronizada"}
-            </p>
+            <div className="mb-3" />
             <div className="flex items-center -space-x-2 mb-6 px-1">{(data.profiles || []).map((p) => <ProfileBadge key={p.key} name={p.name} color={profileColor(data, p.key)} size="md" />)}</div>
             <div className="mb-6">{profileChips(true)}</div>
             <div className="my-6 border-t" style={{ borderColor: BORDER }} />
@@ -318,10 +315,8 @@ export default function App() {
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl flex items-center justify-center shadow-sm text-white" style={{ background: accentStyle["--c-couple-grad"] || "var(--c-couple-grad)" }}><Wallet size={16} /></div>
               <h1 style={{ fontFamily: "'Source Serif 4', serif", background: accentStyle["--c-couple-grad"] || "var(--c-couple-grad)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text", color: "transparent", display: "inline-block" }} className="text-xl font-black leading-none">Fluxo do Casal</h1>
+              <SyncDot status={syncStatus} />
             </div>
-            <p className="text-[11px] mt-1.5 font-medium flex items-center gap-1" style={{ color: MUTED }}>
-              {syncStatus === "connecting" ? "☁️ Conectando..." : syncStatus === "saving" ? "⏳ Sincronizando..." : syncStatus === "error" ? "⚠️ Erro na Nuvem" : "☁️ Nuvem Sincronizada"}
-            </p>
           </div>
           <div className="flex items-center gap-2">{hideValuesBtn}{themeToggleBtn}{settingsBtn}<div className="flex items-center -space-x-1.5 ml-1">{(data.profiles || []).map((p) => <ProfileBadge key={p.key} name={p.name} color={profileColor(data, p.key)} />)}</div></div>
         </div>

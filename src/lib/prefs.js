@@ -19,3 +19,17 @@ export function loadHideValues() {
 export function saveHideValues(hidden) {
   try { localStorage.setItem(HIDE_VALUES_KEY, hidden ? "1" : "0"); } catch (e) {}
 }
+
+export const PROFILE_KEY = "fluxo-casal-profile";
+
+// Perfil que o aparelho abre (Juntos = "all"): fica guardado só aqui, nunca na nuvem.
+export function loadProfileFilter() {
+  try {
+    const value = localStorage.getItem(PROFILE_KEY);
+    return /^(all|p[0-9]+)$/.test(value || "") ? value : "all";
+  } catch (e) { return "all"; }
+}
+
+export function saveProfileFilter(key) {
+  try { localStorage.setItem(PROFILE_KEY, key); } catch (e) {}
+}
