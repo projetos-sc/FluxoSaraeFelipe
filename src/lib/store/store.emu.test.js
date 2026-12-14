@@ -6,9 +6,10 @@ import { sampleData } from "../../test/fixtures";
 import { createCloudStore } from "./cloudStore";
 import { runMigration, readLegacyData } from "./migrate";
 import { rollbackToLegacy } from "./rollback";
-import { fromDocs } from "./schema";
+import { fromDocs, toDocs } from "./schema";
 import { diffDocs } from "./diff";
 import { clonePersistedData } from "../localBackup";
+import { deleteCardWithPurchases } from "../cards";
 import { writeBackupDoc, readBackupData, deleteBackupDoc, MAX_INLINE_CHARS } from "../backupDocs";
 import { runDailyBackup } from "../dailyBackup";
 
@@ -48,6 +49,24 @@ describe("armazenamento por item no emulador", () => {
     expect(JSON.stringify((await getDoc(legacyRef())).data())).toBe(legacyBefore);
     const backups = await getDocs(collection(db, "artifacts", APP, "public", "data", "backups"));
     expect(backups.docs.some((d) => d.id.startsWith("antes-migracao"))).toBe(true);
+  });
+
+  it("pagamentos de fatura migram e voltam iguais; excluir o cartão os remove na nuvem", async () => {
+    const data = sampleData();
+    data.statementPayments = [
+      { id: "sp1", cardId: "c1", month: "2026-12", date: "2026-12-10", amount: 12.34 },
+      { id: "sp2", cardId: "c1", month: "2026-12", date: "2026-12-20", amount: 0.1 },
+    ];
+    await setDoc(legacyRef(), clonePersistedData(data));
+    const report = await runMigration({ db, appId: APP, currentData: data, deps: { readLegacy: () => readLegacyData({ db, appId: APP }) } });
+    expect(report.ok).toBe(true);
+    const store = createCloudStore({ db, appId: APP });
+    expect(fromDocs(await store.loadAll()).statementPayments).toEqual(data.statementPayments);
+    const after = deleteCardWithPurchases(data, "c1");
+    await store.commit(diffDocs(toDocs(data), toDocs(after)));
+    const reloaded = fromDocs(await store.loadAll());
+    expect(reloaded.statementPayments).toEqual([]);
+    expect(reloaded.cards).toEqual([]);
   });
 
   it("migra um estado grande (700 lançamentos, mais de um lote) e a volta ao formato antigo restaura o documento antigo", async () => {
