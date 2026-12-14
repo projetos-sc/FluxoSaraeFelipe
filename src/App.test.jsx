@@ -342,6 +342,18 @@ describe("perfil lembrado e status da nuvem", () => {
     expect(h.setDoc).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ profileFilter: expect.anything() }));
   });
 
+  it("o degradê do título usa background-image, para o recorte no texto não se perder ao trocar de perfil", async () => {
+    await openApp();
+    const titles = screen.getAllByRole("heading", { name: "Fluxo do Casal" });
+    expect(titles.length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole("radio", { name: "Sara" })[0]);
+    for (const h1 of screen.getAllByRole("heading", { name: "Fluxo do Casal" })) {
+      const style = h1.getAttribute("style") || "";
+      expect(style).toMatch(/background-image:/);
+      expect(style).not.toMatch(/(^|;\s*)background:/);
+    }
+  });
+
   it("perfil guardado que não existe mais volta para Juntos", async () => {
     localStorage.setItem("fluxo-casal-profile", "p7");
     await openApp();
