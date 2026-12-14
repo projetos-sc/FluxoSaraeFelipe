@@ -184,6 +184,22 @@ export default function TransactionsTab({ data, month, profileFilter, profileNam
                   const color = isLate ? EXPENSE : status.color;
                   const bg = isLate ? EXPENSE_BG : status.bg;
                   const nextLabel = status.nextLabel;
+                  const badgeCls = "px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wide border";
+                  if (t.isStatementPayment) {
+                    return <span className={badgeCls} style={{ color, backgroundColor: bg, borderColor: color + "55" }} title="Pagamento de fatura; edite em Cartões">{label}</span>;
+                  }
+                  if (t.isCardStatement && t.hasPayments) {
+                    return (
+                      <button
+                        onClick={() => setModal({ type: "statementPayment", cardId: t.cardId, month: t.statementMonth })}
+                        className={badgeCls + " cursor-pointer hover:opacity-80 transition-opacity"}
+                        style={{ color, backgroundColor: bg, borderColor: color + "55" }}
+                        title="Pagar o resto"
+                      >
+                        {label}
+                      </button>
+                    );
+                  }
                   return (
                     <button
                       onClick={() => {
