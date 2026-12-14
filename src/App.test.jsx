@@ -311,3 +311,47 @@ describe("ocultar valores", () => {
     expect(localStorage.getItem("fluxo-casal-hide-values")).toBe("0");
   });
 });
+
+describe("perfil lembrado e status da nuvem", () => {
+  const checked = () => screen.getAllByRole("radio").filter((r) => r.getAttribute("aria-checked") === "true").map((r) => r.textContent);
+  async function openApp() {
+    render(<App />);
+    await login(A);
+    await act(async () => { h.snap.ok(docWith("Felipe")); });
+    await screen.findAllByRole("radiogroup", { name: "Perfil" });
+  }
+
+  it("sem nada guardado abre em Juntos", async () => {
+    await openApp();
+    expect(new Set(checked())).toEqual(new Set(["Juntos"]));
+  });
+
+  it("abre no último perfil usado neste aparelho", async () => {
+    localStorage.setItem("fluxo-casal-profile", "p2");
+    await openApp();
+    expect(new Set(checked())).toEqual(new Set(["Sara"]));
+  });
+
+  it("trocar de perfil guarda a escolha só neste aparelho", async () => {
+    await openApp();
+    fireEvent.click(screen.getAllByRole("radio", { name: "Sara" })[0]);
+    expect(localStorage.getItem("fluxo-casal-profile")).toBe("p2");
+    expect(new Set(checked())).toEqual(new Set(["Sara"]));
+    fireEvent.click(screen.getAllByRole("radio", { name: "Juntos" })[0]);
+    expect(localStorage.getItem("fluxo-casal-profile")).toBe("all");
+    expect(h.setDoc).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ profileFilter: expect.anything() }));
+  });
+
+  it("perfil guardado que não existe mais volta para Juntos", async () => {
+    localStorage.setItem("fluxo-casal-profile", "p7");
+    await openApp();
+    expect(new Set(checked())).toEqual(new Set(["Juntos"]));
+    expect(localStorage.getItem("fluxo-casal-profile")).toBe("all");
+  });
+
+  it("o status da nuvem é um pontinho com texto acessível, sem a linha de emoji", async () => {
+    await openApp();
+    expect(screen.getAllByRole("status", { name: "Nuvem sincronizada" }).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Nuvem Sincronizada/)).toBeNull();
+  });
+});
