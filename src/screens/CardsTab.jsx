@@ -70,7 +70,7 @@ export default function CardsTab({ data, month, profileFilter, profileName, setM
                   )}
                   {canPay && (
                     <div className="flex items-center gap-2 mt-3">
-                      <Btn variant="ghost" onClick={() => setModal(payModal)}>Pagar parte</Btn>
+                      <Btn variant="ghost" onClick={() => setModal({ ...payModal, blank: true })}>Pagar parte</Btn>
                       <Btn variant="couple" onClick={() => setModal(payModal)}>Pagar o resto</Btn>
                     </div>
                   )}

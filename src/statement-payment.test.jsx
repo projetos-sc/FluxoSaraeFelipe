@@ -29,6 +29,12 @@ describe("modal de pagamento de fatura", () => {
     expect(screen.getByRole("button", { name: "Registrar pagamento" })).toBeTruthy();
   });
 
+  it("'Pagar parte' abre com o valor em branco e a data de hoje", () => {
+    open({ type: "statementPayment", cardId: "c1", month: MONTH, blank: true }, dataWith([{ id: "sp1", cardId: "c1", month: MONTH, date: "2026-12-05", amount: 400 }]));
+    expect(valor().value).toBe("");
+    expect(dia().value).toBe(todayStr());
+  });
+
   it("salva com o valor e a data digitados", () => {
     const f = open();
     change(valor(), "400");

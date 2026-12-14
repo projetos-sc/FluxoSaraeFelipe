@@ -11,7 +11,7 @@ export default function StatementPaymentForm({ modal, onClose, data, addItem, up
   const { cardId, month } = modal;
   const card = (data.cards || []).find((c) => c.id === cardId);
   const summary = statementSummary(data, cardId, month);
-  const [amount, setAmount] = useState(editing ? editing.amount : fromCents(summary.remainingCents));
+  const [amount, setAmount] = useState(editing ? editing.amount : modal.blank ? "" : fromCents(summary.remainingCents));
   const [date, setDate] = useState(editing?.date || todayStr());
   const [error, setError] = useState("");
   const save = () => {

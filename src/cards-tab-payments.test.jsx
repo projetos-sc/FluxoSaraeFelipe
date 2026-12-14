@@ -43,7 +43,7 @@ describe("CardsTab: pagamentos da fatura", () => {
     fireEvent.click(btn("Pagar o resto"));
     expect(f.setModal).toHaveBeenLastCalledWith({ type: "statementPayment", cardId: "c1", month });
     fireEvent.click(btn("Pagar parte"));
-    expect(f.setModal).toHaveBeenLastCalledWith({ type: "statementPayment", cardId: "c1", month });
+    expect(f.setModal).toHaveBeenLastCalledWith({ type: "statementPayment", cardId: "c1", month, blank: true });
   });
 
   it("pagamentos acima do total mostram Pago a mais e escondem Pagar o resto", () => {
