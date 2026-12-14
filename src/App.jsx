@@ -264,7 +264,7 @@ export default function App() {
     saveProfileFilter(key);
     if (key === "p3" && !["dashboard", "transactions"].includes(tab)) setTab("dashboard");
   };
-  const profileChips = (vertical) => <ProfileSwitcher data={data} value={profileFilter} onChange={selectProfile} vertical={vertical} />;
+  const profileChips = () => <ProfileSwitcher data={data} value={profileFilter} onChange={selectProfile} />;
 
   const themeToggleBtn = <button onClick={toggleTheme} className="w-10 h-10 rounded-full flex items-center justify-center border shrink-0 bg-transparent cursor-pointer hover:bg-black/5 transition-all shadow-sm" style={{ borderColor: BORDER_SOFT, color: MUTED, backgroundColor: SURFACE }} title={theme === "light" ? "Modo escuro" : "Modo claro"}>{theme === "light" ? <Moon size={18} /> : <Sun size={18} />}</button>;
   const hideValuesBtn = <button onClick={toggleHideValues} aria-label={hideValues ? "Mostrar valores" : "Ocultar valores"} title={hideValues ? "Mostrar valores" : "Ocultar valores (passe o mouse sobre um valor para vê-lo)"} className="w-10 h-10 rounded-full flex items-center justify-center border shrink-0 bg-transparent cursor-pointer hover:bg-black/5 transition-all shadow-sm" style={{ borderColor: BORDER_SOFT, color: MUTED }}>{hideValues ? <EyeOff size={18} /> : <Eye size={18} />}</button>;
@@ -280,9 +280,7 @@ export default function App() {
               <h1 style={{ fontFamily: "'Source Serif 4', serif", background: accentStyle["--c-couple-grad"] || "var(--c-couple-grad)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text", color: "transparent", display: "inline-block" }} className="text-2xl font-black leading-none">Fluxo do Casal</h1>
               <SyncDot status={syncStatus} />
             </div>
-            <div className="mb-3" />
-            <div className="flex items-center -space-x-2 mb-6 px-1">{(data.profiles || []).map((p) => <ProfileBadge key={p.key} name={p.name} color={profileColor(data, p.key)} size="md" />)}</div>
-            <div className="mb-6">{profileChips(true)}</div>
+            <div className="mb-6">{profileChips()}</div>
             <div className="my-6 border-t" style={{ borderColor: BORDER }} />
             <div className="flex flex-col gap-2">
               {PROFILE_NAV.map((n) => (
@@ -320,7 +318,7 @@ export default function App() {
           </div>
           <div className="flex items-center gap-2">{hideValuesBtn}{themeToggleBtn}{settingsBtn}<div className="flex items-center -space-x-1.5 ml-1">{(data.profiles || []).map((p) => <ProfileBadge key={p.key} name={p.name} color={profileColor(data, p.key)} />)}</div></div>
         </div>
-        <div className="px-5 pb-3 flex items-center gap-2">{profileChips(false)}</div>
+        <div className="px-5 pb-3 flex items-center gap-2">{profileChips()}</div>
         {monthNavVisible && <div className="px-5 pb-3 flex justify-end">{monthNav}</div>}
       </div>
       <div className="flex-1 px-4 sm:px-8 lg:px-12 py-6 pb-32 w-full max-w-7xl mx-auto">{content}</div>
