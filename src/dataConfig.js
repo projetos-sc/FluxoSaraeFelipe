@@ -1,3 +1,6 @@
+import { toCents, fromCents } from "./lib/money";
+import { isValidDateStr, isValidMonthStr } from "./lib/dates";
+
 
 export const DEFAULT_STATE = {
   lastAutoBackup: 0,
@@ -73,6 +76,7 @@ export const DEFAULT_STATE = {
   transactions: [],
   cards: [],
   cardPurchases: [],
+  statementPayments: [],
   investments: [],
   goals: [],
   netWorthHistory: [],
@@ -253,6 +257,19 @@ export function migrateData(raw) {
       next.goalCategoryCatalog.push(cat);
     }
     return { ...g, profileKey, categoryId: cat.id, category: cat.name };
+  });
+
+  // Pagamentos de fatura: descarta itens malformados e ids repetidos (fica o primeiro).
+  const seenPaymentIds = new Set();
+  next.statementPayments = (Array.isArray(base.statementPayments) ? base.statementPayments : []).filter((p) => {
+    if (!p || typeof p !== "object") return false;
+    const id = String(p.id || "");
+    const amount = p.amount;
+    const valid = id && p.cardId && isValidMonthStr(p.month) && isValidDateStr(p.date)
+      && typeof amount === "number" && Number.isFinite(amount) && amount > 0 && fromCents(toCents(amount)) === amount;
+    if (!valid || seenPaymentIds.has(id)) return false;
+    seenPaymentIds.add(id);
+    return true;
   });
 
   return next;

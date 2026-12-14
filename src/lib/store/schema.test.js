@@ -157,3 +157,16 @@ describe("schema: duplicata entre blocos e compras divididas", () => {
     expect(fromDocs(docs).cardPurchases.map((p) => p.id).sort()).toEqual(x.cardPurchases.map((p) => p.id).sort());
   });
 });
+
+describe("schema: pagamentos de fatura", () => {
+  it("ida e volta mantém o pagamento, gravado em centavos", () => {
+    const x = sampleData();
+    x.statementPayments = [{ id: "sp1", cardId: "c1", month: "2026-12", date: "2026-12-10", amount: 12.34 }];
+    const docs = toDocs(x);
+    const doc = docs.get("list-statementPayments");
+    expect(doc).toBeTruthy();
+    expect(JSON.stringify(doc)).toContain("1234");
+    expect(fromDocs(docs).statementPayments).toEqual(x.statementPayments);
+  });
+});
+

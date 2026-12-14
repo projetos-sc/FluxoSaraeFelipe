@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { todayStr, currentMonthStr, addMonths } from "./dates";
+import { todayStr, currentMonthStr, addMonths, isValidDateStr, isValidMonthStr } from "./dates";
 
 describe("todayStr (horário de Brasília)", () => {
   it("às 21h30 em Brasília ainda é o dia anterior ao UTC", () => {
@@ -23,4 +23,9 @@ describe("addMonths", () => {
   it("avança o ano", () => expect(addMonths("2026-12", 1)).toBe("2027-01"));
   it("volta o ano", () => expect(addMonths("2026-01", -1)).toBe("2025-12"));
   it("mês vazio vira o mês corrente", () => expect(addMonths("", 0)).toBe(currentMonthStr()));
+});
+
+describe("validação de data e mês", () => {
+  it.each([["2026-12-10", true], ["2024-02-29", true], ["2026-02-31", false], ["2026-13-01", false], ["2026-1-1", false], ["", false], [null, false]])("isValidDateStr(%j) = %s", (v, ok) => expect(isValidDateStr(v)).toBe(ok));
+  it.each([["2026-12", true], ["2026-13", false], ["2026-00", false], ["2026-1", false], [undefined, false]])("isValidMonthStr(%j) = %s", (v, ok) => expect(isValidMonthStr(v)).toBe(ok));
 });

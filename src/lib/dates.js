@@ -19,3 +19,13 @@ export const addMonths = (month, delta) => {
   const d = new Date(year, (mon || 1) - 1 + delta, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 };
+
+// Datas "AAAA-MM-DD" e meses "AAAA-MM" reais (rejeita 2026-02-31 e 2026-13).
+export const isValidDateStr = (value) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const probe = new Date(Date.UTC(y, mo - 1, d));
+  return probe.getUTCFullYear() === y && probe.getUTCMonth() === mo - 1 && probe.getUTCDate() === d;
+};
+export const isValidMonthStr = (value) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(value || ""));

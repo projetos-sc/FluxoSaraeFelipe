@@ -28,3 +28,34 @@ describe("migrateData e configurações", () => {
   it("settings padrão tem o corte 2026-11", () => expect(migrateData({}).settings.cardStatementStartMonth).toBe("2026-11"));
   it("respeita o corte existente", () => expect(migrateData({ settings: { cardStatementStartMonth: "2026-09" } }).settings.cardStatementStartMonth).toBe("2026-09"));
 });
+
+describe("migrateData e pagamentos de fatura", () => {
+  const pay = (over = {}) => ({ id: "sp1", cardId: "c1", month: "2026-12", date: "2026-12-10", amount: 400, ...over });
+  it("começa com lista vazia", () => {
+    expect(migrateData({}).statementPayments).toEqual([]);
+  });
+  it("lista que não é array vira vazia", () => {
+    expect(migrateData({ statementPayments: "x" }).statementPayments).toEqual([]);
+    expect(migrateData({ statementPayments: { a: 1 } }).statementPayments).toEqual([]);
+  });
+  it("mantém pagamento válido", () => {
+    expect(migrateData({ statementPayments: [pay()] }).statementPayments).toEqual([pay()]);
+  });
+  it.each([
+    ["sem id", { id: "" }],
+    ["sem cartão", { cardId: "" }],
+    ["mês inválido", { month: "2026-13" }],
+    ["data inválida", { date: "2026-02-31" }],
+    ["valor zero", { amount: 0 }],
+    ["valor negativo", { amount: -5 }],
+    ["valor não numérico", { amount: "abc" }],
+    ["mais de 2 casas", { amount: 10.005 }],
+  ])("descarta pagamento %s", (_n, over) => {
+    expect(migrateData({ statementPayments: [pay(over), pay({ id: "ok" })] }).statementPayments.map((p) => p.id)).toEqual(["ok"]);
+  });
+  it("descarta pagamento com id repetido, ficando com o primeiro", () => {
+    const out = migrateData({ statementPayments: [pay({ amount: 1 }), pay({ amount: 2 })] }).statementPayments;
+    expect(out).toHaveLength(1);
+    expect(out[0].amount).toBe(1);
+  });
+});
