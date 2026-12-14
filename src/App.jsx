@@ -277,7 +277,7 @@ export default function App() {
           <div>
             <div className="flex items-center gap-3 mb-3">
               <div className="w-10 h-10 rounded-2xl flex items-center justify-center shadow-md text-white" style={{ background: accentStyle["--c-couple-grad"] || "var(--c-couple-grad)" }}><Wallet size={22} /></div>
-              <h1 style={{ fontFamily: "'Source Serif 4', serif", background: accentStyle["--c-couple-grad"] || "var(--c-couple-grad)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text", color: "transparent", display: "inline-block" }} className="text-2xl font-black leading-none">Fluxo do Casal</h1>
+              <h1 style={{ fontFamily: "'Source Serif 4', serif", backgroundImage: accentStyle["--c-couple-grad"] || "var(--c-couple-grad)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text", color: "transparent", display: "inline-block" }} className="text-2xl font-black leading-none">Fluxo do Casal</h1>
               <SyncDot status={syncStatus} />
             </div>
             <div className="mb-6">{profileChips()}</div>
@@ -312,7 +312,7 @@ export default function App() {
           <div>
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl flex items-center justify-center shadow-sm text-white" style={{ background: accentStyle["--c-couple-grad"] || "var(--c-couple-grad)" }}><Wallet size={16} /></div>
-              <h1 style={{ fontFamily: "'Source Serif 4', serif", background: accentStyle["--c-couple-grad"] || "var(--c-couple-grad)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text", color: "transparent", display: "inline-block" }} className="text-xl font-black leading-none">Fluxo do Casal</h1>
+              <h1 style={{ fontFamily: "'Source Serif 4', serif", backgroundImage: accentStyle["--c-couple-grad"] || "var(--c-couple-grad)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text", color: "transparent", display: "inline-block" }} className="text-xl font-black leading-none">Fluxo do Casal</h1>
               <SyncDot status={syncStatus} />
             </div>
           </div>
