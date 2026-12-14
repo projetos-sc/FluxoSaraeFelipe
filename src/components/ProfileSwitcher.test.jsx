@@ -12,7 +12,7 @@ const setup = (value = "all", extra = {}) => {
 describe("ProfileSwitcher", () => {
   it("mostra Juntos e os perfis cadastrados, todos à vista", () => {
     setup();
-    const names = screen.getAllByRole("radio").map((r) => r.textContent);
+    const names = screen.getAllByRole("radio").map((r) => r.getAttribute("aria-label"));
     expect(names).toEqual(["Juntos", "Felipe", "Sara", "Outros"]);
     expect(screen.getByRole("radiogroup", { name: "Perfil" })).toBeTruthy();
   });
@@ -32,8 +32,14 @@ describe("ProfileSwitcher", () => {
     render(<ProfileSwitcher data={data} value="all" onChange={() => {}} />);
     expect(screen.getByRole("radio", { name: "Felipe Souza" })).toBeTruthy();
   });
-  it("na versão vertical (menu lateral) mantém os mesmos botões", () => {
-    setup("all", { vertical: true });
-    expect(screen.getAllByRole("radio")).toHaveLength(4);
+  it("é uma faixa só: o ativo mostra o nome e os outros viram círculos com a inicial", () => {
+    setup("p2");
+    const r = screen.getAllByRole("radio");
+    expect(r.map((b) => b.textContent)).toEqual(["J", "F", "Sara", "O"]);
+    expect(r.map((b) => b.getAttribute("title"))).toEqual(["Juntos", "Felipe", "Sara", "Outros"]);
+  });
+  it("com Juntos ativo, o nome dele aparece e os perfis são só inicial", () => {
+    setup("all");
+    expect(screen.getAllByRole("radio").map((b) => b.textContent)).toEqual(["Juntos", "F", "S", "O"]);
   });
 });
