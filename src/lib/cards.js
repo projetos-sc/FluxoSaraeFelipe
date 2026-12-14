@@ -95,12 +95,12 @@ export function statementSummary(data, cardId, month) {
 
 // Confere um pagamento antes de gravar. `ignoreId` é o pagamento que está sendo editado.
 export function validateStatementPayment(data, { cardId, month, date, amount, ignoreId }) {
+  const key = `${cardId}-${month}`;
+  if ((data?.paidStatements || {})[key]) return { ok: false, error: "Esta fatura já está paga. Desmarque o pagamento total antes de registrar partes." };
   const n = Number(amount);
   const blank = amount === null || amount === undefined || String(amount).trim() === "";
   if (blank || !Number.isFinite(n) || n <= 0 || fromCents(toCents(n)) !== n) return { ok: false, error: "Valor inválido: informe um valor maior que zero, com até 2 casas decimais." };
   if (!isValidDateStr(date)) return { ok: false, error: "Data inválida: informe a data do pagamento." };
-  const key = `${cardId}-${month}`;
-  if ((data?.paidStatements || {})[key]) return { ok: false, error: "Esta fatura já está paga. Desmarque o pagamento total antes de registrar partes." };
   const others = { ...data, statementPayments: (data?.statementPayments || []).filter((p) => p.id !== ignoreId) };
   const { remainingCents } = statementSummary(others, cardId, month);
   if (toCents(n) > remainingCents) return { ok: false, error: `O valor passa do que falta na fatura (${fmtCurrency(fromCents(remainingCents))}).` };
