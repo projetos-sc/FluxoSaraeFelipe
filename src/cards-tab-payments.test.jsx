@@ -77,4 +77,22 @@ describe("CardsTab: pagamentos da fatura", () => {
     expect(btn("Pagar parte")).toBeNull();
     expect(btn("Pagar o resto")).toBeNull();
   });
+
+  it("sem pagamentos não há barra de progresso", () => {
+    show(build());
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("com pagamento, a barra mostra 40% e os botões vêm antes da lista de pagamentos", () => {
+    show(build([pay("sp1", 400)]));
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("40");
+    const pagar = btn("Pagar parte");
+    const lista = screen.getByText("Pagamentos");
+    expect(pagar.compareDocumentPosition(lista) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("pagamento acima do total limita a barra em 100%", () => {
+    show(build([pay("sp1", 1200)]));
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("100");
+  });
 });
