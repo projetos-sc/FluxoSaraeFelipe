@@ -193,7 +193,7 @@ export default function TransactionsTab({ data, month, profileFilter, profileNam
                         else updateItem("transactions", t.id, { status: status.nextStatus });
                         showToast(status.nextStatus === "pending" ? "Marcado como pendente" : status.nextLabel + " com sucesso");
                       }}
-                      className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wide border cursor-pointer hover:opacity-80 transition-opacity"
+                      className={"px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wide border " + (t.isStatementPayment ? "cursor-default" : "cursor-pointer hover:opacity-80 transition-opacity")}
                       style={{ color, backgroundColor: bg, borderColor: color + "55" }}
                       title={t.isStatementPayment ? "Pagamento de fatura; edite em Cartões" : t.isCardStatement && t.hasPayments ? "Pagar o resto da fatura" : "Marcar como " + nextLabel.toLowerCase()}
                     >

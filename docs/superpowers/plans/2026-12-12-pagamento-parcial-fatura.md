@@ -135,5 +135,5 @@
 
 - [ ] **Step 1: teste de emulador** — dados com 2 pagamentos migram do formato antigo para o novo, voltam idênticos (valores em centavos exatos) e a leitura do documento `list-statementPayments` traz os dois itens; excluir o cartão remove os pagamentos também na nuvem.
 - [ ] **Step 2: rodar tudo** — `npm test`, `npm run build` e `npm run test:emulator` (Node 24, emulador do Firestore); esperado: tudo passa.
-- [ ] **Step 3: conferir** que nenhum e-mail real aparece: `git grep -nE "falcaoguitarcrt|vernillesara" -- . ':!firestore.rules'` sem resultados.
+- [ ] **Step 3: conferir** que nenhum e-mail real do casal aparece em arquivos novos (buscar o endereço completo de cada um, fora do `firestore.rules`); esperado: sem resultados.
 - [ ] **Step 4: commit** `test: pagamentos de fatura no emulador` e `git push -u origin <branch>`; conferir com `git ls-remote origin refs/heads/<branch>`.

@@ -9,7 +9,7 @@ export default function CardRemoveDialog({ card, purchaseCount, setData, showToa
   const deleteLabel = `Excluir de vez (remove ${purchaseCount} ${purchaseCount === 1 ? "compra" : "compras"})`;
   const archive = () => { setData((prev) => setCardActive(prev, card.id, false)); showToast("Cartão arquivado"); onClose(); };
   const reactivate = () => { setData((prev) => setCardActive(prev, card.id, true)); showToast("Cartão reativado"); onClose(); };
-  const deleteForever = () => { setData((prev) => deleteCardWithPurchases(prev, card.id)); showToast("Cartão e compras excluídos"); onClose(); };
+  const deleteForever = () => { setData((prev) => deleteCardWithPurchases(prev, card.id)); showToast("Cartão, compras e pagamentos excluídos"); onClose(); };
   return (
     <Modal title={archived ? `Cartão ${card.name} (arquivado)` : `Remover ${card.name}?`} onClose={onClose}>
       <p className="text-sm mb-6 leading-relaxed" style={{ color: INK }}>
