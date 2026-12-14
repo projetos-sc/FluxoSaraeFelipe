@@ -13,7 +13,7 @@ export default function StatementPaymentForm({ modal, onClose, data, addItem, up
   const card = (data.cards || []).find((c) => c.id === cardId);
   const others = { ...data, statementPayments: (data.statementPayments || []).filter((p) => p.id !== editing?.id) };
   const remaining = fromCents(statementSummary(others, cardId, month).remainingCents);
-  const [amount, setAmount] = useState(editing ? editing.amount : remaining > 0 ? remaining : "");
+  const [amount, setAmount] = useState(editing ? editing.amount : modal.blank ? "" : remaining > 0 ? remaining : "");
   const [date, setDate] = useState(editing?.date || todayStr());
   const save = () => {
     const result = validateStatementPayment(data, { cardId, month, date, amount, ignoreId: editing?.id });

@@ -4,7 +4,8 @@ import { BORDER, CARD_BLUE, COUPLE, EXPENSE, INCOME, MUTED, profileColor } from 
 import { Money, SectionTitle, Card, Btn, ConfirmDialog, EmptyState, Dot } from "../components/ui";
 import CardRemoveDialog from "../components/CardRemoveDialog";
 import { fmtCurrency, fmtDate, fmtMonthLabel } from "../lib/format";
-import { installmentsForCardMonth, setCardActive, statementDueDate } from "../lib/cards";
+import { installmentsForCardMonth, setCardActive, statementDueDate, statementSummary } from "../lib/cards";
+import { fromCents } from "../lib/money";
 
 const cycleLabel = (c) => {
   const closing = Number(c.closingDay) || 1;
@@ -12,7 +13,7 @@ const cycleLabel = (c) => {
 };
 
 export default function CardsTab({ data, month, profileFilter, profileName, setModal, removeItem, paidStatements, togglePaidStatement, showToast, setData }) {
-  const [removeCardId, setRemoveCardId] = useState(null); const [showArchived, setShowArchived] = useState(false); const [confirmDeletePurchaseId, setConfirmDeletePurchaseId] = useState(null);
+  const [removeCardId, setRemoveCardId] = useState(null); const [showArchived, setShowArchived] = useState(false); const [confirmDeletePurchaseId, setConfirmDeletePurchaseId] = useState(null); const [confirmDeletePaymentId, setConfirmDeletePaymentId] = useState(null);
   const scoped = (data.cards || []).filter((c) => profileFilter === "all" ? (c.profileKey === "p1" || c.profileKey === "p2") : c.profileKey === profileFilter);
   const cards = scoped.filter((c) => c.active !== false); const archivedCards = scoped.filter((c) => c.active === false);
   const removeCard = scoped.find((c) => c.id === removeCardId);
@@ -23,7 +24,9 @@ export default function CardsTab({ data, month, profileFilter, profileName, setM
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {cards.map((c) => {
             const rows = installmentsForCardMonth(data.cardPurchases, c, month);
-            const total = rows.reduce((s, r) => s + r.amount, 0); const paid = !!(paidStatements || {})[`${c.id}-${month}`];
+            const total = rows.reduce((s, r) => s + r.amount, 0);
+            const summary = statementSummary(data, c.id, month); const payments = summary.payments; const hasPayments = !summary.legacyPaid && payments.length > 0;
+            const canPay = !summary.legacyPaid && summary.remainingCents > 0;
             return (
               <Card key={c.id} className="p-6 flex flex-col justify-between">
                 <div>
@@ -47,8 +50,31 @@ export default function CardsTab({ data, month, profileFilter, profileName, setM
                       <span className="font-bold money-value">{fmtCurrency(r.amount)}</span><button aria-label={`Excluir compra ${r.description}`} onClick={() => setConfirmDeletePurchaseId(r.purchase.id)} style={{ color: EXPENSE }}><Trash2 size={14} /></button>
                     </div>
                   ))}
+                  {hasPayments && (
+                    <div className="mt-3 pt-3 border-t" style={{ borderColor: BORDER }}>
+                      <span className="block text-xs font-bold uppercase mb-1" style={{ color: MUTED }}>Pagamentos</span>
+                      {payments.map((p) => (
+                        <div key={p.id} className="flex items-center justify-between py-1.5 text-sm gap-2">
+                          <button onClick={() => setModal({ type: "statementPayment", cardId: c.id, month, item: p })} className="flex-1 text-left cursor-pointer font-bold">{fmtDate(p.date)}</button>
+                          <span className="font-bold money-value">{fmtCurrency(p.amount)}</span>
+                          <button aria-label={`Excluir pagamento de ${fmtDate(p.date)}`} onClick={() => setConfirmDeletePaymentId(p.id)} style={{ color: EXPENSE }}><Trash2 size={14} /></button>
+                        </div>
+                      ))}
+                      <p className="text-sm font-black mt-1" style={{ color: summary.overpaidCents > 0 ? EXPENSE : MUTED }}>
+                        {summary.overpaidCents > 0 ? `Pago a mais ${fmtCurrency(fromCents(summary.overpaidCents))}` : <>{`Pago ${fmtCurrency(fromCents(summary.paidCents))}`} · {`Falta ${fmtCurrency(fromCents(summary.remainingCents))}`}</>}
+                      </p>
+                    </div>
+                  )}
                 </div>
-                <div className="flex items-center justify-between mt-4 pt-4 border-t" style={{ borderColor: BORDER }}><button onClick={() => togglePaidStatement(c.id, month)} className="text-sm font-bold flex items-center gap-2 cursor-pointer" style={{ color: paid ? INCOME : MUTED }}>{paid ? "✅ Fatura Paga" : "Marcar como paga"}</button><button onClick={() => setModal({ type: "cardPurchase", cardId: c.id })} className="text-sm font-bold cursor-pointer" style={{ color: COUPLE }}>+ Compra</button></div>
+                <div className="flex items-center justify-between mt-4 pt-4 border-t" style={{ borderColor: BORDER }}>{hasPayments
+                  ? <span className="text-sm font-bold" style={{ color: summary.remainingCents === 0 ? INCOME : MUTED }}>{summary.remainingCents === 0 ? "✅ Fatura quitada" : "Fatura em andamento"}</span>
+                  : <button onClick={() => togglePaidStatement(c.id, month)} className="text-sm font-bold flex items-center gap-2 cursor-pointer" style={{ color: summary.legacyPaid ? INCOME : MUTED }}>{summary.legacyPaid ? "✅ Fatura Paga" : "Marcar como paga"}</button>}<button onClick={() => setModal({ type: "cardPurchase", cardId: c.id })} className="text-sm font-bold cursor-pointer" style={{ color: COUPLE }}>+ Compra</button></div>
+                {canPay && (
+                  <div className="flex items-center gap-4 mt-3">
+                    <button onClick={() => setModal({ type: "statementPayment", cardId: c.id, month, blank: true })} className="text-sm font-bold cursor-pointer" style={{ color: COUPLE }}>Pagar parte</button>
+                    <button onClick={() => setModal({ type: "statementPayment", cardId: c.id, month })} className="text-sm font-bold cursor-pointer" style={{ color: COUPLE }}>Pagar o resto</button>
+                  </div>
+                )}
               </Card>
             );
           })}
@@ -69,6 +95,7 @@ export default function CardsTab({ data, month, profileFilter, profileName, setM
         </div>
       )}
       {removeCard && <CardRemoveDialog card={removeCard} purchaseCount={(data.cardPurchases || []).filter((p) => p.cardId === removeCard.id).length} setData={setData} showToast={showToast} onClose={() => setRemoveCardId(null)} />}
+      {confirmDeletePaymentId && <ConfirmDialog title="Excluir pagamento?" message="A fatura volta a mostrar esse valor como pendente." onConfirm={() => { removeItem("statementPayments", confirmDeletePaymentId); setConfirmDeletePaymentId(null); showToast("Pagamento excluído"); }} onClose={() => setConfirmDeletePaymentId(null)} />}
       {confirmDeletePurchaseId && <ConfirmDialog title="Excluir compra?" message="Removerá de todas as faturas." onConfirm={() => { removeItem("cardPurchases", confirmDeletePurchaseId); setConfirmDeletePurchaseId(null); showToast("Excluída"); }} onClose={() => setConfirmDeletePurchaseId(null)} />}
     </div>
   );

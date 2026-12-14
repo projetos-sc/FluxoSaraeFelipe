@@ -29,6 +29,11 @@ describe("Modal de pagamento da fatura", () => {
     expect(dia().value).toBe("2026-12-12");
   });
 
+  it("'Pagar parte' abre com o valor em branco", () => {
+    open(fatura([pay("a", 400)]), { type: "statementPayment", cardId: "c1", month: "2026-12", blank: true });
+    expect(valor().value).toBe("");
+  });
+
   it("salva um pagamento com o valor e a data escolhidos", () => {
     const f = open(fatura());
     fireEvent.change(valor(), { target: { value: "400" } });
