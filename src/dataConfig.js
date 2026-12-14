@@ -1,3 +1,4 @@
+import { toCents, fromCents } from "./lib/money";
 
 export const DEFAULT_STATE = {
   lastAutoBackup: 0,
@@ -73,6 +74,7 @@ export const DEFAULT_STATE = {
   transactions: [],
   cards: [],
   cardPurchases: [],
+  statementPayments: [],
   investments: [],
   goals: [],
   netWorthHistory: [],
@@ -113,6 +115,32 @@ function normalizeNamedCatalog(list, prefix, fallback) {
     const id = typeof item === "string" ? catalogStableId(prefix, name, null) : (item.id || catalogStableId(prefix, name, null));
     if (out.some((x) => x.name.toLowerCase() === name.toLowerCase())) return;
     out.push({ id, name, active: typeof item === "string" ? true : item.active !== false, order: Number(item?.order) || index + 1 });
+  });
+  return out;
+}
+
+
+const isRealDate = (value) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? ""));
+  if (!m) return false;
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+};
+const isMonthKey = (value) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(value ?? ""));
+
+function normalizeStatementPayments(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  list.forEach((p) => {
+    if (!p || typeof p !== "object") return;
+    const id = String(p.id ?? "").trim();
+    const cardId = String(p.cardId ?? "").trim();
+    const amount = typeof p.amount === "number" ? p.amount : Number.NaN;
+    if (!id || !cardId || !isMonthKey(p.month) || !isRealDate(p.date) || !Number.isFinite(amount)) return;
+    const normalized = fromCents(toCents(amount));
+    if (!(normalized > 0)) return;
+    out.push({ ...p, id, cardId, amount: normalized });
   });
   return out;
 }
@@ -243,6 +271,8 @@ export function migrateData(raw) {
     }
     return { ...inv, profileKey, categoryId: cat?.id || null, institutionId: institution.id, institution: institution.name };
   });
+
+  next.statementPayments = normalizeStatementPayments(base.statementPayments);
 
   next.goals = (Array.isArray(base.goals) ? base.goals : []).map((g) => {
     const profileKey = g.profileKey || "p2";

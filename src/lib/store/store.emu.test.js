@@ -6,7 +6,9 @@ import { sampleData } from "../../test/fixtures";
 import { createCloudStore } from "./cloudStore";
 import { runMigration, readLegacyData } from "./migrate";
 import { rollbackToLegacy } from "./rollback";
-import { fromDocs } from "./schema";
+import { fromDocs, toDocs } from "./schema";
+import { deleteCardWithPurchases } from "../cards";
+import { migrateData } from "../../dataConfig";
 import { diffDocs } from "./diff";
 import { clonePersistedData } from "../localBackup";
 import { writeBackupDoc, readBackupData, deleteBackupDoc, MAX_INLINE_CHARS } from "../backupDocs";
@@ -91,5 +93,45 @@ describe("cópias de segurança no emulador (limite real de 1 MiB)", () => {
     expect(mains).toEqual(["2026-12-02", "2026-12-03"]);
     const orphans = (await getDocs(col)).docs.map((d) => d.id).filter((i) => i.startsWith("2026-12-01__p"));
     expect(orphans).toHaveLength(0);
+  });
+});
+
+describe("pagamentos de fatura no emulador", () => {
+  const withPayments = () => migrateData({
+    ...sampleData(),
+    cards: [
+      ...sampleData().cards,
+      { id: "c2", profileKey: "p2", name: "Cartão B", brand: "Visa", closingDay: 5, dueDay: 10, color: "#336699", active: true },
+    ],
+    statementPayments: [
+      { id: "sp1", cardId: "c1", month: "2026-12", date: "2026-12-05", amount: 12.34 },
+      { id: "sp2", cardId: "c1", month: "2026-12", date: "2026-12-10", amount: 400 },
+      { id: "sp3", cardId: "c2", month: "2026-12", date: "2026-12-06", amount: 50 },
+    ],
+  });
+
+  it("migra do formato antigo para o novo e volta idêntico, com o dinheiro em centavos exatos", async () => {
+    const data = withPayments();
+    await setDoc(legacyRef(), clonePersistedData(data));
+    const report = await runMigration({ db, appId: APP, currentData: data, deps: { readLegacy: () => readLegacyData({ db, appId: APP }) } });
+    expect(report.ok).toBe(true);
+    const store = createCloudStore({ db, appId: APP });
+    const docs = await store.loadAll();
+    expect(Object.keys(docs.get("list-statementPayments").items).sort()).toEqual(["sp1", "sp2", "sp3"]);
+    expect(docs.get("list-statementPayments").items.sp1.amount).toBe(1234);
+    expect(docs.get("list-statementPayments").items.sp2.amount).toBe(40000);
+    expect(fromDocs(docs).statementPayments).toEqual(data.statementPayments);
+  });
+
+  it("excluir o cartão remove os pagamentos dele também na nuvem e preserva os de outro cartão", async () => {
+    const data = withPayments();
+    const store = createCloudStore({ db, appId: APP });
+    await store.commit(diffDocs(new Map(), toDocs(data)));
+    expect(Object.keys((await store.loadAll()).get("list-statementPayments").items).sort()).toEqual(["sp1", "sp2", "sp3"]);
+    const after = deleteCardWithPurchases(data, "c1");
+    await store.commit(diffDocs(toDocs(data), toDocs(after)));
+    const back = fromDocs(await store.loadAll());
+    expect(back.statementPayments.map((p) => p.id)).toEqual(["sp3"]);
+    expect(back.cards.map((c) => c.id)).toEqual(["c2"]);
   });
 });
