@@ -1,5 +1,6 @@
-import { addMonths, todayStr } from "./dates";
+import { addMonths, todayStr, isValidDateStr } from "./dates";
 import { toCents, fromCents, splitInstallments } from "./money";
+import { fmtCurrency } from "./format";
 
 const START_MONTH_DEFAULT = "2026-11";
 // A regra "vence no mês seguinte" só vale para faturas deste mês em diante; antes disso o vencimento fica no mesmo mês.
@@ -61,36 +62,76 @@ export function defaultPurchaseDate(month, today = todayStr()) {
   return String(today).slice(0, 7) === month ? today : `${month}-01`;
 }
 
+// Total da fatura de cada mês do cartão, em centavos (só meses a partir do mês de corte).
+function monthTotals(data, card) {
+  const startMonth = cardStatementStartMonth(data);
+  const cents = new Map();
+  (data?.cardPurchases || []).filter((p) => p.cardId === card.id).forEach((purchase) => {
+    purchaseInstallments(purchase, card).forEach(({ month, amountCents }) => {
+      if (month < startMonth) return;
+      cents.set(month, (cents.get(month) || 0) + amountCents);
+    });
+  });
+  return cents;
+}
+
+const byDateThenId = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+// Pagamentos de uma fatura, em ordem de data (e id, para desempate).
+export function statementPaymentsFor(data, cardId, month) {
+  return (data?.statementPayments || []).filter((p) => p.cardId === cardId && p.month === month).sort(byDateThenId);
+}
+
+// Situação da fatura. Marcada como paga (paidStatements) vale como paga inteira, sem contar os pagamentos.
+export function statementSummary(data, cardId, month) {
+  const card = (data?.cards || []).find((c) => c.id === cardId);
+  const totalCents = card ? monthTotals(data, card).get(month) || 0 : 0;
+  const payments = statementPaymentsFor(data, cardId, month);
+  const legacyPaid = !!(data?.paidStatements || {})[`${cardId}-${month}`];
+  if (legacyPaid) return { totalCents, paidCents: totalCents, remainingCents: 0, overpaidCents: 0, legacyPaid, payments };
+  const paidCents = payments.reduce((sum, p) => sum + toCents(p.amount), 0);
+  return { totalCents, paidCents, remainingCents: Math.max(0, totalCents - paidCents), overpaidCents: Math.max(0, paidCents - totalCents), legacyPaid, payments };
+}
+
+// Confere um pagamento antes de gravar. `ignoreId` é o pagamento que está sendo editado.
+export function validateStatementPayment(data, { cardId, month, date, amount, ignoreId }) {
+  const n = Number(amount);
+  const blank = amount === null || amount === undefined || String(amount).trim() === "";
+  if (blank || !Number.isFinite(n) || n <= 0 || fromCents(toCents(n)) !== n) return { ok: false, error: "Valor inválido: informe um valor maior que zero, com até 2 casas decimais." };
+  if (!isValidDateStr(date)) return { ok: false, error: "Data inválida: informe a data do pagamento." };
+  const key = `${cardId}-${month}`;
+  if ((data?.paidStatements || {})[key]) return { ok: false, error: "Esta fatura já está paga. Desmarque o pagamento total antes de registrar partes." };
+  const others = { ...data, statementPayments: (data?.statementPayments || []).filter((p) => p.id !== ignoreId) };
+  const { remainingCents } = statementSummary(others, cardId, month);
+  if (toCents(n) > remainingCents) return { ok: false, error: `O valor passa do que falta na fatura (${fmtCurrency(fromCents(remainingCents))}).` };
+  return { ok: true, amount: n };
+}
+
 // Faturas são derivadas dos cartões e compras; nada disso é gravado em `transactions`.
 export function buildCardStatements(data) {
-  const startMonth = cardStatementStartMonth(data);
   const paid = data?.paidStatements || {};
   const cards = (data?.cards || []).filter((c) => c.profileKey === "p1" || c.profileKey === "p2");
   const rows = [];
   cards.forEach((card) => {
-    const cents = new Map();
-    (data.cardPurchases || []).filter((p) => p.cardId === card.id).forEach((purchase) => {
-      purchaseInstallments(purchase, card).forEach(({ month, amountCents }) => {
-        if (month < startMonth) return;
-        cents.set(month, (cents.get(month) || 0) + amountCents);
-      });
-    });
-    [...cents.keys()].sort().forEach((month) => {
+    const totals = monthTotals(data, card);
+    const months = new Set(totals.keys());
+    (data?.statementPayments || []).forEach((p) => { if (p.cardId === card.id) months.add(p.month); });
+    [...months].sort().forEach((month) => {
+      const common = { profileKey: card.profileKey, direction: "out", category: "Fatura de Cartão", categoryId: null, bank: card.name || "Cartão de Crédito", accountId: null, cardId: card.id, statementMonth: month, isCardStatement: true };
+      const summary = statementSummary(data, card.id, month);
+      if (!summary.legacyPaid) {
+        summary.payments.forEach((p) => rows.push({ ...common, id: `card-payment-${p.id}`, description: `Pagamento de fatura • ${card.name}`, amount: p.amount, date: p.date, status: "paid", isStatementPayment: true, paymentId: p.id }));
+        if (summary.remainingCents <= 0) return;
+      } else if (summary.totalCents <= 0) return;
+      const hasPayments = !summary.legacyPaid && summary.payments.length > 0;
       rows.push({
+        ...common,
         id: `card-statement-${card.id}-${month}`,
-        profileKey: card.profileKey,
-        direction: "out",
         description: `Cartão de Crédito • ${card.name}`,
-        category: "Fatura de Cartão",
-        categoryId: null,
-        amount: fromCents(cents.get(month)),
+        amount: fromCents(summary.legacyPaid ? summary.totalCents : summary.remainingCents),
         date: statementDueDate(month, card.closingDay, card.dueDay),
         status: paid[`${card.id}-${month}`] ? "paid" : "pending",
-        bank: card.name || "Cartão de Crédito",
-        accountId: null,
-        cardId: card.id,
-        statementMonth: month,
-        isCardStatement: true,
+        ...(hasPayments ? { hasPayments: true } : {}),
       });
     });
   });
@@ -120,5 +161,6 @@ export function deleteCardWithPurchases(data, cardId) {
     cards: (data.cards || []).filter((c) => c.id !== cardId),
     cardPurchases: (data.cardPurchases || []).filter((p) => p.cardId !== cardId),
     paidStatements: paid,
+    statementPayments: (data.statementPayments || []).filter((p) => p.cardId !== cardId),
   };
 }

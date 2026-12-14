@@ -3,6 +3,7 @@ import {
   statementMonthForPurchase, statementDueDate, purchaseInstallments,
   installmentsForCardMonth, cardStatementStartMonth, defaultPurchaseDate,
   buildCardStatements, withCardStatements, toggleStatementPaid, setCardActive, deleteCardWithPurchases,
+  statementPaymentsFor, statementSummary, validateStatementPayment,
 } from "./cards";
 
 describe("statementMonthForPurchase", () => {
@@ -167,3 +168,126 @@ describe("setCardActive e deleteCardWithPurchases", () => {
     expect(out.paidStatements).toEqual({ "c2-2026-12": true });
   });
 });
+
+describe("pagamentos parciais da fatura", () => {
+  const withPayments = (payments, extra = {}) => ({
+    cards: [{ id: "c1", profileKey: "p1", name: "Nubank", closingDay: 10, dueDay: 15, active: true }],
+    cardPurchases: [{ id: "p1", cardId: "c1", description: "TV", totalAmount: 1000, installments: 1, purchaseDate: "2026-12-01" }],
+    paidStatements: {},
+    transactions: [],
+    statementPayments: payments,
+    ...extra,
+  });
+  const pay = (id, date, amount, over = {}) => ({ id, cardId: "c1", month: "2026-12", date, amount, ...over });
+
+  it("sem pagamentos a fatura é uma linha pendente com o valor cheio", () => {
+    const rows = buildCardStatements(withPayments([]));
+    expect(rows.map((r) => [r.id, r.amount, r.status, r.date])).toEqual([["card-statement-c1-2026-12", 1000, "pending", "2026-12-15"]]);
+    expect(rows[0].hasPayments).toBeFalsy();
+  });
+
+  it("um pagamento vira linha paga na data dele e o resto fica pendente no vencimento", () => {
+    const rows = buildCardStatements(withPayments([pay("a", "2026-12-10", 400)]));
+    expect(rows.map((r) => [r.id, r.amount, r.status, r.date])).toEqual([
+      ["card-payment-a", 400, "paid", "2026-12-10"],
+      ["card-statement-c1-2026-12", 600, "pending", "2026-12-15"],
+    ]);
+    expect(rows[0]).toMatchObject({ isCardStatement: true, isStatementPayment: true, paymentId: "a", cardId: "c1", statementMonth: "2026-12", direction: "out", category: "Fatura de Cartão", profileKey: "p1", description: "Pagamento de fatura • Nubank" });
+    expect(rows[1].hasPayments).toBe(true);
+  });
+
+  it("dois pagamentos e o resto", () => {
+    const rows = buildCardStatements(withPayments([pay("b", "2026-12-12", 100), pay("a", "2026-12-10", 400)]));
+    expect(rows.map((r) => [r.id, r.amount])).toEqual([["card-payment-a", 400], ["card-payment-b", 100], ["card-statement-c1-2026-12", 500]]);
+  });
+
+  it("pagamentos que fecham o total não deixam linha pendente", () => {
+    const rows = buildCardStatements(withPayments([pay("a", "2026-12-10", 400), pay("b", "2026-12-20", 600)]));
+    expect(rows.map((r) => [r.id, r.status])).toEqual([["card-payment-a", "paid"], ["card-payment-b", "paid"]]);
+  });
+
+  it("pagamentos acima do total (compra apagada depois) não quebram: sem linha pendente e com sobra", () => {
+    const d = withPayments([pay("a", "2026-12-10", 400), pay("b", "2026-12-20", 700)]);
+    expect(buildCardStatements(d).map((r) => r.id)).toEqual(["card-payment-a", "card-payment-b"]);
+    expect(statementSummary(d, "c1", "2026-12")).toMatchObject({ totalCents: 100000, paidCents: 110000, remainingCents: 0, overpaidCents: 10000 });
+  });
+
+  it("mês só com pagamentos (todas as compras apagadas) ainda mostra os pagamentos", () => {
+    const d = withPayments([pay("a", "2026-12-10", 400)]); d.cardPurchases = [];
+    expect(buildCardStatements(d).map((r) => r.id)).toEqual(["card-payment-a"]);
+    expect(statementSummary(d, "c1", "2026-12")).toMatchObject({ totalCents: 0, remainingCents: 0, overpaidCents: 40000 });
+  });
+
+  it("fatura marcada como paga (paidStatements) vale só como pago no vencimento, sem contar pagamentos", () => {
+    const d = withPayments([pay("a", "2026-12-10", 400)], { paidStatements: { "c1-2026-12": true } });
+    expect(buildCardStatements(d).map((r) => [r.id, r.amount, r.status, r.date])).toEqual([["card-statement-c1-2026-12", 1000, "paid", "2026-12-15"]]);
+    expect(statementSummary(d, "c1", "2026-12")).toMatchObject({ legacyPaid: true, remainingCents: 0, overpaidCents: 0, paidCents: 100000 });
+  });
+
+  it("pagamento de outro cartão ou de outro mês não entra", () => {
+    const d = withPayments([pay("a", "2026-12-10", 400, { cardId: "c2" }), pay("b", "2027-01-10", 50, { month: "2027-01" })]);
+    expect(buildCardStatements(d).filter((r) => r.cardId === "c1" && r.statementMonth === "2026-12").map((r) => r.id)).toEqual(["card-statement-c1-2026-12"]);
+    expect(statementPaymentsFor(d, "c1", "2026-12")).toEqual([]);
+  });
+
+  it("soma em centavos sem erro de ponto flutuante", () => {
+    const d = withPayments([pay("a", "2026-12-10", 0.1), pay("b", "2026-12-11", 0.1), pay("c", "2026-12-12", 0.1), pay("d", "2026-12-13", 0.7)]);
+    d.cardPurchases[0].totalAmount = 1;
+    const sum = statementSummary(d, "c1", "2026-12");
+    expect(sum).toMatchObject({ paidCents: 100, remainingCents: 0, overpaidCents: 0 });
+    expect(buildCardStatements(d).some((r) => r.status === "pending")).toBe(false);
+  });
+
+  it("statementPaymentsFor ordena por data e depois por id", () => {
+    const d = withPayments([pay("b", "2026-12-10", 1), pay("a", "2026-12-10", 1), pay("c", "2026-12-05", 1)]);
+    expect(statementPaymentsFor(d, "c1", "2026-12").map((p) => p.id)).toEqual(["c", "a", "b"]);
+  });
+
+  it("deleteCardWithPurchases apaga os pagamentos do cartão e preserva os de outro", () => {
+    const d = withPayments([pay("a", "2026-12-10", 400), pay("z", "2026-12-10", 5, { cardId: "c2" })]);
+    expect(deleteCardWithPurchases(d, "c1").statementPayments.map((p) => p.id)).toEqual(["z"]);
+  });
+});
+
+describe("validateStatementPayment", () => {
+  const data = () => ({
+    cards: [{ id: "c1", profileKey: "p1", name: "Nubank", closingDay: 10, dueDay: 15, active: true }],
+    cardPurchases: [{ id: "p1", cardId: "c1", description: "TV", totalAmount: 1000, installments: 1, purchaseDate: "2026-12-01" }],
+    paidStatements: {},
+    statementPayments: [{ id: "a", cardId: "c1", month: "2026-12", date: "2026-12-10", amount: 400 }],
+  });
+  const v = (over) => validateStatementPayment(data(), { cardId: "c1", month: "2026-12", date: "2026-12-20", amount: "100", ...over });
+
+  it("aceita valor menor que o restante e devolve o número em reais", () => {
+    expect(v({ amount: "100.50" })).toEqual({ ok: true, amount: 100.5 });
+    expect(v({ amount: 100 })).toEqual({ ok: true, amount: 100 });
+  });
+  it("aceita exatamente o restante", () => expect(v({ amount: "600" })).toEqual({ ok: true, amount: 600 }));
+  it.each([["zero", "0"], ["negativo", "-5"], ["texto", "abc"], ["vazio", ""], ["3 casas", "10.005"]])("recusa valor %s", (_n, amount) => {
+    const r = v({ amount });
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/Valor inválido/);
+  });
+  it.each([["inexistente", "2026-02-31"], ["vazia", ""], ["texto", "ontem"]])("recusa data %s", (_n, date) => {
+    const r = v({ date });
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/Data inválida/);
+  });
+  it("recusa valor acima do que falta e diz quanto falta", () => {
+    const r = v({ amount: "600.01" });
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/passa do que falta/);
+    expect(r.error).toMatch(/600/);
+  });
+  it("ao editar, o próprio pagamento não conta como já pago", () => {
+    expect(v({ amount: "1000", ignoreId: "a" })).toEqual({ ok: true, amount: 1000 });
+    expect(v({ amount: "1000.01", ignoreId: "a" }).ok).toBe(false);
+  });
+  it("fatura já marcada como paga não aceita pagamento", () => {
+    const d = data(); d.paidStatements = { "c1-2026-12": true };
+    const r = validateStatementPayment(d, { cardId: "c1", month: "2026-12", date: "2026-12-20", amount: "1" });
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/já está paga/);
+  });
+});
+
