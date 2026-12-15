@@ -334,8 +334,10 @@ export default function App() {
       </div>
     </div>
   );
+  // Variáveis de cor do tema também aqui: os formulários, avisos e o Desfazer são irmãos das telas,
+  // fora do bloco temático delas, e sem isso caíam nas cores claras de reserva.
   return (
-    <div ref={containerRef} className="w-full relative bg-black/5">
+    <div ref={containerRef} className="w-full relative bg-black/5" style={{ ...THEMES[theme], ...accentStyle, color: INK, fontFamily: "'Inter', sans-serif" }}>
       {isDesktop ? desktopView : mobileView}
       {showExportReminder && (
         <div role="status" className="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md px-4 py-3 rounded-2xl text-sm shadow-xl border flex flex-col gap-2" style={{ backgroundColor: SURFACE, borderColor: BORDER, color: INK }}>

@@ -373,4 +373,20 @@ describe("perfil lembrado e status da nuvem", () => {
     expect(screen.getAllByRole("status", { name: "Nuvem sincronizada" }).length).toBeGreaterThan(0);
     expect(screen.queryByText(/Nuvem Sincronizada/)).toBeNull();
   });
+
+  it("os formulários (modais) ficam dentro do bloco que define as cores do tema, também no escuro", async () => {
+    localStorage.setItem("fluxo-casal-theme", "dark");
+    render(<App />);
+    await login(A);
+    await act(async () => { h.snap.ok(docWith("Felipe")); });
+    await screen.findAllByRole("radiogroup", { name: "Perfil" });
+    // abre o menu "+" e escolhe Nova Despesa
+    const abrir = (await screen.findAllByRole("button")).find((b) => /shadow-\[0_8px_24px/.test(b.className));
+    fireEvent.click(abrir);
+    fireEvent.click((await screen.findAllByText("Nova Despesa"))[0]);
+    const titulo = await screen.findByRole("heading", { name: "Novo Lançamento" });
+    let el = titulo, superficie = "";
+    while (el && !superficie) { superficie = el.style?.getPropertyValue("--c-surface") || ""; el = el.parentElement; }
+    expect(superficie).toBe("#1B1D15");
+  });
 });
