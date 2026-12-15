@@ -33,7 +33,7 @@ export default function ProfileSwitcher({ data, value, onChange }) {
             {active ? (
               <span className="truncate">{o.name}</span>
             ) : (
-              <span aria-hidden="true" className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-white" style={{ background: o.fill }}>
+              <span aria-hidden="true" className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ background: o.fill }}>
                 {initialOf(o.name)}
               </span>
             )}

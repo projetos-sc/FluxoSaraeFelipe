@@ -95,4 +95,11 @@ describe("CardsTab: pagamentos da fatura", () => {
     show(build([pay("sp1", 1200)]));
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("100");
   });
+
+  it("botões de ícone (editar/excluir) têm área de toque de 44 px", () => {
+    show(build([pay("sp1", 400)]));
+    const icones = screen.getAllByRole("button").filter((b) => /^(Editar|Excluir) /.test(b.getAttribute("aria-label") || ""));
+    expect(icones.length).toBeGreaterThanOrEqual(4);
+    for (const b of icones) expect(b.className).toMatch(/min-h-\[44px\]/);
+  });
 });

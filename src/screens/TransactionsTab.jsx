@@ -110,7 +110,7 @@ export default function TransactionsTab({ data, month, profileFilter, profileNam
                 }}
               >
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider truncate" style={{ color: card.color }}>
+                  <p className="text-xs font-black uppercase tracking-wider truncate" style={{ color: card.color }}>
                     {card.label}
                   </p>
                   {active && <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: card.color }} />}
@@ -193,7 +193,7 @@ export default function TransactionsTab({ data, month, profileFilter, profileNam
                         else updateItem("transactions", t.id, { status: status.nextStatus });
                         showToast(status.nextStatus === "pending" ? "Marcado como pendente" : status.nextLabel + " com sucesso");
                       }}
-                      className={"px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wide border " + (t.isStatementPayment ? "cursor-default" : "cursor-pointer hover:opacity-80 transition-opacity")}
+                      className={"px-2.5 py-1 rounded-full text-xs font-black uppercase tracking-wide border " + (t.isStatementPayment ? "cursor-default" : "cursor-pointer hover:opacity-80 transition-opacity")}
                       style={{ color, backgroundColor: bg, borderColor: color + "55" }}
                       title={t.isStatementPayment ? "Pagamento de fatura; edite em Cartões" : t.isCardStatement && t.hasPayments ? "Pagar o resto da fatura" : "Marcar como " + nextLabel.toLowerCase()}
                     >
@@ -204,10 +204,10 @@ export default function TransactionsTab({ data, month, profileFilter, profileNam
               </div>
 
               <div className="flex items-center gap-0.5 sm:gap-1.5">
-                {!t.isCardStatement && (<button onClick={() => { const { id, ...rest } = t; addItem("transactions", { ...rest, date: todayStr() }); showToast("Duplicado"); }} className="p-2.5 shrink-0 cursor-pointer hover:bg-black/10 rounded-xl" style={{ color: MUTED }} title="Duplicar lançamento"><Copy size={16} /></button>)}
+                {!t.isCardStatement && (<button onClick={() => { const { id, ...rest } = t; addItem("transactions", { ...rest, date: todayStr() }); showToast("Duplicado"); }} className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" style={{ color: MUTED }} title="Duplicar lançamento"><Copy size={16} /></button>)}
                 {t.isCardStatement
-                  ? <span className="p-2.5 text-[10px] font-bold uppercase" style={{ color: MUTED }} title="Gerada pelos cartões">Auto</span>
-                  : <button onClick={() => setConfirmDeleteId(t.id)} className="p-2.5 shrink-0 cursor-pointer hover:bg-black/10 rounded-xl" style={{ color: EXPENSE }} title="Excluir lançamento"><Trash2 size={16} /></button>}
+                  ? <span className="p-2.5 text-xs font-bold uppercase" style={{ color: MUTED }} title="Gerada pelos cartões">Auto</span>
+                  : <button onClick={() => setConfirmDeleteId(t.id)} className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" style={{ color: EXPENSE }} title="Excluir lançamento"><Trash2 size={16} /></button>}
               </div>
             </div>
           ))}

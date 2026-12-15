@@ -24,7 +24,6 @@ const inputStyle = {
   borderColor: BORDER_SOFT,
   backgroundColor: SURFACE,
   color: INK,
-  colorScheme: "light",
   "--tw-ring-color": COUPLE + "55"
 };
 const inputCls = "w-full border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 transition-all duration-200 shadow-sm";
@@ -83,23 +82,23 @@ function CatalogManager({ title, subtitle, items, usageById, onAdd, onRename, on
                   {isEditing ? (
                     <input className={inputCls} style={inputStyle} value={editingName} onChange={(e) => setEditingName(e.target.value)} autoFocus />
                   ) : <p className="text-sm font-bold truncate">{item.name}</p>}
-                  <p className="text-[11px] mt-1 font-semibold" style={{ color: item.active === false ? EXPENSE : MUTED }}>
+                  <p className="text-xs mt-1 font-semibold" style={{ color: item.active === false ? EXPENSE : MUTED }}>
                     {item.active === false ? "Desativado" : "Ativo"}{used > 0 ? " · em uso por " + used + " registro(s)" : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   {isEditing ? (
                     <>
-                      <button className="p-2 rounded-lg hover:bg-black/5" title="Salvar" onClick={() => { const name = editingName.trim(); if (name) onRename(item.id, name); setEditingId(null); }}><Check size={15} style={{ color: INCOME }} /></button>
-                      <button className="p-2 rounded-lg hover:bg-black/5" title="Cancelar" onClick={() => setEditingId(null)}><X size={15} style={{ color: MUTED }} /></button>
+                      <button className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" title="Salvar" onClick={() => { const name = editingName.trim(); if (name) onRename(item.id, name); setEditingId(null); }}><Check size={15} style={{ color: INCOME }} /></button>
+                      <button className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" title="Cancelar" onClick={() => setEditingId(null)}><X size={15} style={{ color: MUTED }} /></button>
                     </>
                   ) : (
                     <>
-                      <button className="p-2 rounded-lg hover:bg-black/5" title="Subir" onClick={() => onMove?.(item.id, -1)}>↑</button>
-                      <button className="p-2 rounded-lg hover:bg-black/5" title="Descer" onClick={() => onMove?.(item.id, 1)}>↓</button>
-                      <button className="p-2 rounded-lg hover:bg-black/5" title="Editar" onClick={() => { setEditingId(item.id); setEditingName(item.name); }}><Pencil size={15} style={{ color: MUTED }} /></button>
-                      <button className="p-2 rounded-lg hover:bg-black/5" title={item.active === false ? "Reativar" : "Desativar"} onClick={() => onToggle(item.id)}><span className="font-black" style={{ color: item.active === false ? INCOME : MUTED }}>{item.active === false ? "↻" : "⏸"}</span></button>
-                      {used === 0 && <button className="p-2 rounded-lg hover:bg-black/5" title="Excluir" onClick={() => onDelete(item.id)}><Trash2 size={15} style={{ color: EXPENSE }} /></button>}
+                      <button className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" title="Subir" onClick={() => onMove?.(item.id, -1)}>↑</button>
+                      <button className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" title="Descer" onClick={() => onMove?.(item.id, 1)}>↓</button>
+                      <button className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" title="Editar" onClick={() => { setEditingId(item.id); setEditingName(item.name); }}><Pencil size={15} style={{ color: MUTED }} /></button>
+                      <button className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" title={item.active === false ? "Reativar" : "Desativar"} onClick={() => onToggle(item.id)}><span className="font-black" style={{ color: item.active === false ? INCOME : MUTED }}>{item.active === false ? "↻" : "⏸"}</span></button>
+                      {used === 0 && <button className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" title="Excluir" onClick={() => onDelete(item.id)}><Trash2 size={15} style={{ color: EXPENSE }} /></button>}
                     </>
                   )}
                 </div>
@@ -192,9 +191,9 @@ function AccountsManager({ data, profileKey, onSave, onDelete, onToggle }) {
                 <p className="text-sm font-bold truncate">{account.accountName}</p>
                 <p className="text-xs mt-1" style={{ color: MUTED }}>{account.type === "wallet" ? "Carteira" : inst?.name || "Instituição não definida"} · {typeLabel(account.type)}{used ? " · " + used + " lançamento(s)" : ""}</p>
               </div>
-              <button className="p-2 rounded-lg hover:bg-black/5" title="Editar" onClick={() => startEdit(account)}><Pencil size={15} style={{ color: MUTED }} /></button>
-              <button className="p-2 rounded-lg hover:bg-black/5" title={account.active === false ? "Reativar" : "Desativar"} onClick={() => onToggle(account.id)}>{account.active === false ? <Check size={15} style={{ color: INCOME }} /> : <span style={{ color: MUTED, fontWeight: 800 }}>⏸</span>}</button>
-              {used === 0 && <button className="p-2 rounded-lg hover:bg-black/5" title="Excluir" onClick={() => onDelete(account.id)}><Trash2 size={15} style={{ color: EXPENSE }} /></button>}
+              <button className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" title="Editar" onClick={() => startEdit(account)}><Pencil size={15} style={{ color: MUTED }} /></button>
+              <button className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" title={account.active === false ? "Reativar" : "Desativar"} onClick={() => onToggle(account.id)}>{account.active === false ? <Check size={15} style={{ color: INCOME }} /> : <span style={{ color: MUTED, fontWeight: 800 }}>⏸</span>}</button>
+              {used === 0 && <button className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" title="Excluir" onClick={() => onDelete(account.id)}><Trash2 size={15} style={{ color: EXPENSE }} /></button>}
             </div>
           );
         })}
@@ -562,8 +561,8 @@ export default function SettingsTab({
               const inst = (data.financialInstitutions || []).find((i) => i.id === card.institutionId);
               return <div key={card.id} className="rounded-2xl border p-4 flex items-center gap-3" style={{ borderColor: BORDER }}>
                 <div className="flex-1 min-w-0"><p className="font-bold text-sm">{card.name}{card.active === false ? " (arquivado)" : ""}</p><p className="text-xs mt-1" style={{ color: MUTED }}>{brand?.name || card.brand || "Sem bandeira"} · {inst?.name || card.institution || "Sem instituição"} · fecha {card.closingDay || 1} · vence {card.dueDay || 10}</p></div>
-                <button aria-label={`Editar cartão ${card.name}`} className="p-2 rounded-lg hover:bg-black/5" onClick={() => setModal({ type: "card", item: card })}><Pencil size={15} style={{ color: MUTED }} /></button>
-                <button aria-label={`Excluir cartão ${card.name}`} className="p-2 rounded-lg hover:bg-black/5" onClick={() => setRemoveCardId(card.id)}><Trash2 size={15} style={{ color: EXPENSE }} /></button>
+                <button aria-label={`Editar cartão ${card.name}`} className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" onClick={() => setModal({ type: "card", item: card })}><Pencil size={15} style={{ color: MUTED }} /></button>
+                <button aria-label={`Excluir cartão ${card.name}`} className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" onClick={() => setRemoveCardId(card.id)}><Trash2 size={15} style={{ color: EXPENSE }} /></button>
               </div>;
             })}
             {!cardsForScope.length && <p className="text-sm" style={{ color: MUTED }}>Nenhum cartão cadastrado.</p>}

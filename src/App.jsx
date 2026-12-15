@@ -129,6 +129,8 @@ export default function App() {
   }, []);
 
   useEffect(() => { document.documentElement.dataset.privacy = hideValues ? "hidden" : "shown"; }, [hideValues]);
+  // O navegador pinta o seletor de data e as barras de rolagem conforme este esquema.
+  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   // Perfil lembrado que não existe mais (perfil apagado): volta para Juntos.
   useEffect(() => {
     if (!data || profileFilter === "all") return;
@@ -354,7 +356,7 @@ export default function App() {
 function NavBtn({ n, active, onClick, accentColor }) {
   return (
     <button onClick={onClick} className="flex flex-col items-center justify-center gap-1 py-3 cursor-pointer transition-colors" style={{ color: active ? accentColor : MUTED, borderTop: active ? `3px solid ${accentColor}` : "3px solid transparent" }}>
-      <n.icon size={22} strokeWidth={active ? 2.5 : 2} /><span className="text-[10px] font-bold tracking-wide">{n.label}</span>
+      <n.icon size={22} strokeWidth={active ? 2.5 : 2} /><span className="text-[11px] font-bold tracking-wide">{n.label}</span>
     </button>
   );
 }

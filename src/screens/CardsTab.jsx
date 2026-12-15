@@ -41,11 +41,11 @@ export default function CardsTab({ data, month, profileFilter, profileName, setM
                       </div>
                     </div>
                     <div className="flex items-center gap-1">
-                      <button aria-label={`Editar cartão ${c.name}`} onClick={() => setModal({ type: "card", item: c })} className="p-2 hover:bg-black/5 rounded-lg" style={{ color: MUTED }}><Pencil size={15} /></button>
-                      <button aria-label={`Excluir cartão ${c.name}`} onClick={() => setRemoveCardId(c.id)} className="p-2 hover:bg-black/5 rounded-lg" style={{ color: EXPENSE }}><Trash2 size={15} /></button>
+                      <button aria-label={`Editar cartão ${c.name}`} onClick={() => setModal({ type: "card", item: c })} className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" style={{ color: MUTED }}><Pencil size={15} /></button>
+                      <button aria-label={`Excluir cartão ${c.name}`} onClick={() => setRemoveCardId(c.id)} className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" style={{ color: EXPENSE }}><Trash2 size={15} /></button>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between py-3.5 border-t border-b mb-4" style={{ borderColor: BORDER }}><div><span className="block text-xs font-bold uppercase mb-1" style={{ color: MUTED }}>Fatura de {fmtMonthLabel(month)}</span><span className="text-[11px] font-semibold" style={{ color: (Number(c.closingDay) || 1) === 1 ? "#B45309" : MUTED }}>{cycleLabel(c)}</span><span className="block text-[11px] font-semibold mt-0.5" style={{ color: MUTED }}>{`Vence em ${fmtDate(statementDueDate(month, c.closingDay, c.dueDay))}`}</span></div><span className="text-xl font-black"><Money value={total} tone={total > 0 ? "expense" : undefined} /></span></div>
+                  <div className="flex items-center justify-between py-3.5 border-t border-b mb-4" style={{ borderColor: BORDER }}><div><span className="block text-xs font-bold uppercase mb-1" style={{ color: MUTED }}>Fatura de {fmtMonthLabel(month)}</span><span className="text-xs font-semibold" style={{ color: (Number(c.closingDay) || 1) === 1 ? "#B45309" : MUTED }}>{cycleLabel(c)}</span><span className="block text-xs font-semibold mt-0.5" style={{ color: MUTED }}>{`Vence em ${fmtDate(statementDueDate(month, c.closingDay, c.dueDay))}`}</span></div><span className="text-xl font-black"><Money value={total} tone={total > 0 ? "expense" : undefined} /></span></div>
                   {hasPayments && <StatementProgress summary={summary} testId={`statement-progress-${c.id}`} />}
                   {canPay && (
                     <div className="grid grid-cols-2 gap-2 mb-4">
@@ -60,8 +60,8 @@ export default function CardsTab({ data, month, profileFilter, profileName, setM
                         <div key={p.id} className="flex items-center justify-between py-1.5 text-sm gap-2">
                           <span className="flex-1 font-bold" style={{ color: MUTED }}>Pagamento em {when}</span>
                           <span className="font-bold money-value">{fmtCurrency(p.amount)}</span>
-                          <button aria-label={`Editar pagamento de ${when}`} onClick={() => setModal({ type: "statementPayment", cardId: c.id, month, item: p })} className="p-1.5 hover:bg-black/5 rounded-lg" style={{ color: MUTED }}><Pencil size={14} /></button>
-                          <button aria-label={`Excluir pagamento de ${when}`} onClick={() => setConfirmDeletePaymentId(p.id)} className="p-1.5 hover:bg-black/5 rounded-lg" style={{ color: EXPENSE }}><Trash2 size={14} /></button>
+                          <button aria-label={`Editar pagamento de ${when}`} onClick={() => setModal({ type: "statementPayment", cardId: c.id, month, item: p })} className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" style={{ color: MUTED }}><Pencil size={14} /></button>
+                          <button aria-label={`Excluir pagamento de ${when}`} onClick={() => setConfirmDeletePaymentId(p.id)} className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" style={{ color: EXPENSE }}><Trash2 size={14} /></button>
                         </div>
                       ); })}
                     </div>
@@ -70,7 +70,7 @@ export default function CardsTab({ data, month, profileFilter, profileName, setM
                   {rows.map((r) => (
                     <div key={r.id} className="flex items-center justify-between py-2 text-sm gap-2">
                       <button onClick={() => setModal({ type: "cardPurchase", cardId: c.id, item: r.purchase })} className="flex-1 text-left cursor-pointer"><span className="font-bold">{r.description} {r.of > 1 && `(${r.number}/${r.of})`}</span></button>
-                      <span className="font-bold money-value">{fmtCurrency(r.amount)}</span><button aria-label={`Excluir compra ${r.description}`} onClick={() => setConfirmDeletePurchaseId(r.purchase.id)} style={{ color: EXPENSE }}><Trash2 size={14} /></button>
+                      <span className="font-bold money-value">{fmtCurrency(r.amount)}</span><button aria-label={`Excluir compra ${r.description}`} className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" onClick={() => setConfirmDeletePurchaseId(r.purchase.id)} style={{ color: EXPENSE }}><Trash2 size={14} /></button>
                     </div>
                   ))}
                 </div>
@@ -88,7 +88,7 @@ export default function CardsTab({ data, month, profileFilter, profileName, setM
               <span className="text-sm font-bold">{c.name} <span style={{ color: MUTED }}>· {profileName(c.profileKey)}</span></span>
               <div className="flex items-center gap-1">
                 <button aria-label={`Reativar cartão ${c.name}`} onClick={() => { setData((prev) => setCardActive(prev, c.id, true)); showToast("Cartão reativado"); }} className="px-3 py-1.5 text-xs font-bold rounded-lg hover:bg-black/5" style={{ color: COUPLE }}>Reativar</button>
-                <button aria-label={`Excluir cartão ${c.name}`} onClick={() => setRemoveCardId(c.id)} className="p-2 hover:bg-black/5 rounded-lg" style={{ color: EXPENSE }}><Trash2 size={15} /></button>
+                <button aria-label={`Excluir cartão ${c.name}`} onClick={() => setRemoveCardId(c.id)} className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" style={{ color: EXPENSE }}><Trash2 size={15} /></button>
               </div>
             </Card>
           ))}

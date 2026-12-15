@@ -55,4 +55,4 @@ export function profileColor(data, profileKey) {
 
 
 export const inputCls = "w-full border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 transition-all duration-200 shadow-sm";
-export const inputStyle = { borderColor: BORDER_SOFT, backgroundColor: SURFACE, color: INK, colorScheme: "light", "--tw-ring-color": `${COUPLE}55` };
+export const inputStyle = { borderColor: BORDER_SOFT, backgroundColor: SURFACE, color: INK, "--tw-ring-color": `${COUPLE}55` };

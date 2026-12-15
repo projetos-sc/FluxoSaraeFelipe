@@ -354,6 +354,13 @@ describe("perfil lembrado e status da nuvem", () => {
     }
   });
 
+  it("o esquema de cor do navegador (seletor de data) acompanha o tema", async () => {
+    await openApp();
+    expect(document.documentElement.dataset.theme).toBe("light");
+    fireEvent.click(screen.getAllByRole("button", { name: /tema|escuro|claro/i })[0]);
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
   it("perfil guardado que não existe mais volta para Juntos", async () => {
     localStorage.setItem("fluxo-casal-profile", "p7");
     await openApp();
