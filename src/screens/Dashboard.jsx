@@ -132,22 +132,22 @@ export default function Dashboard({ data, month, profileFilter, profileName, set
 
               <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                 <div className="p-3.5 rounded-xl" style={{ backgroundColor: PANEL }}>
-                  <p className="text-[10px] font-black uppercase tracking-wider mb-1" style={{ color: MUTED }}>Investido</p>
+                  <p className="text-xs font-black uppercase tracking-wider mb-1" style={{ color: MUTED }}>Investido</p>
                   <p className="text-base sm:text-xl font-black whitespace-nowrap"><Money value={investmentSummary.invested} /></p>
                 </div>
                 <div className="p-3.5 rounded-xl" style={{ backgroundColor: PANEL }}>
-                  <p className="text-[10px] font-black uppercase tracking-wider mb-1" style={{ color: MUTED }}>Atual</p>
+                  <p className="text-xs font-black uppercase tracking-wider mb-1" style={{ color: MUTED }}>Atual</p>
                   <p className="text-base sm:text-xl font-black whitespace-nowrap"><Money value={investmentSummary.market} /></p>
                 </div>
                 <div className="p-3.5 rounded-xl" style={{ backgroundColor: PANEL }}>
-                  <p className="text-[10px] font-black uppercase tracking-wider mb-1" style={{ color: investmentSummary.gain > 0 ? INCOME : investmentSummary.gain < 0 ? EXPENSE : MUTED }}>
+                  <p className="text-xs font-black uppercase tracking-wider mb-1" style={{ color: investmentSummary.gain > 0 ? INCOME : investmentSummary.gain < 0 ? EXPENSE : MUTED }}>
                     Resultado {investmentSummary.gain > 0 ? "positivo" : investmentSummary.gain < 0 ? "negativo" : "neutro"}
                   </p>
                   <p className="text-base sm:text-xl font-black whitespace-nowrap"><Money value={investmentSummary.gain} tone={investmentSummary.gain >= 0 ? "income" : "expense"} /></p>
-                  <p className="text-[10px] font-bold mt-0.5" style={{ color: investmentSummary.gain >= 0 ? INCOME : EXPENSE }}>{investmentSummary.gain >= 0 ? "+" : ""}{investmentSummary.gainPct.toFixed(1)}%</p>
+                  <p className="text-xs font-bold mt-0.5" style={{ color: investmentSummary.gain >= 0 ? INCOME : EXPENSE }}>{investmentSummary.gain >= 0 ? "+" : ""}{investmentSummary.gainPct.toFixed(1)}%</p>
                 </div>
                 <div className="p-3.5 rounded-xl" style={{ backgroundColor: PANEL }}>
-                  <p className="text-[10px] font-black uppercase tracking-wider mb-1" style={{ color: MUTED }}>Ativos</p>
+                  <p className="text-xs font-black uppercase tracking-wider mb-1" style={{ color: MUTED }}>Ativos</p>
                   <p className="text-base sm:text-xl font-black whitespace-nowrap" style={{ color: INK }}>{investmentSummary.count}</p>
                 </div>
               </div>
@@ -156,7 +156,7 @@ export default function Dashboard({ data, month, profileFilter, profileName, set
                 <div className="mt-5 pt-4 border-t" style={{ borderColor: BORDER }}>
                   <div className="flex items-center justify-between mb-2.5">
                     <p className="text-xs font-black uppercase tracking-wider" style={{ color: MUTED }}>Distribuição</p>
-                    <p className="text-[10px] font-semibold" style={{ color: MUTED }}>por valor atual</p>
+                    <p className="text-xs font-semibold" style={{ color: MUTED }}>por valor atual</p>
                   </div>
                   <div className="space-y-2.5">
                     {investmentDistribution.map((p) => (

@@ -29,7 +29,7 @@ export default function InvestmentsTab({ data, profileFilter, profileName, setMo
             <div key={inv.id} className="flex items-center gap-4 px-6 py-4.5 cursor-pointer hover:bg-black/5 transition-colors" onClick={() => setModal({ type: "investment", item: inv })} style={{ borderTop: i > 0 ? `1px solid ${BORDER}` : "none" }}>
               <div className="flex-1 min-w-0"><p className="text-sm font-bold">{inv.description}</p><p className="text-xs" style={{ color: MUTED }}>{inv.category} · {inv.institution}</p></div>
               <div className="text-right"><div className="text-base font-black"><Money value={inv.marketValue} /></div><div className="text-xs font-bold" style={{ color: g >= 0 ? INCOME : EXPENSE }}>{g >= 0 ? "+" : ""}{fmtCurrency(g)}</div></div>
-              <button aria-label={`Excluir ativo ${inv.description}`} onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(inv.id); }} style={{ color: EXPENSE }}><Trash2 size={16} /></button>
+              <button aria-label={`Excluir ativo ${inv.description}`} className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(inv.id); }} style={{ color: EXPENSE }}><Trash2 size={16} /></button>
             </div>
           );
         })}
@@ -52,7 +52,7 @@ function GoalsSection({ data, profileFilter, profileName, setModal, removeItem, 
           return (
             <Card key={g.id} className="p-6 flex flex-col justify-between">
               <div>
-                <div className="flex justify-between mb-2"><p className="font-bold cursor-pointer" onClick={() => setModal({ type: "goal", item: g })}>{g.name}</p><button aria-label={`Excluir meta ${g.name}`} onClick={() => setConfirmDeleteGoalId(g.id)} style={{ color: EXPENSE }}><Trash2 size={14} /></button></div>
+                <div className="flex justify-between mb-2"><p className="font-bold cursor-pointer" onClick={() => setModal({ type: "goal", item: g })}>{g.name}</p><button aria-label={`Excluir meta ${g.name}`} className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl hover:bg-black/5 cursor-pointer shrink-0" onClick={() => setConfirmDeleteGoalId(g.id)} style={{ color: EXPENSE }}><Trash2 size={14} /></button></div>
                 <div className="h-3 rounded-full overflow-hidden mb-2" style={{ backgroundColor: MUTED_PANEL }}><div className="h-full" style={{ width: `${pct}%`, background: COUPLE }} /></div>
                 <div className="flex justify-between text-xs font-bold" style={{ color: MUTED }}><span className="money-value">{fmtCurrency(g.currentAmount)} / {fmtCurrency(g.targetAmount)}</span><span>{pct.toFixed(0)}%</span></div>
               </div>
