@@ -76,3 +76,31 @@ describe("Dashboard: faturas geradas não abrem o formulário de edição", () =
     expect(setModal).toHaveBeenCalledWith({ type: "transaction", item: expect.objectContaining({ id: "t1" }) });
   });
 });
+
+describe("Visão Geral: despesas por pessoa", () => {
+  const withExpenses = () => {
+    const data = sampleData();
+    data.transactions.push(
+      { id: "e1", profileKey: "p1", date: "2026-12-06", description: "Mercado", category: "Alimentação", direction: "out", amount: 600, status: "paid", bank: "Carteira" },
+      { id: "e2", profileKey: "p2", date: "2026-12-07", description: "Farmácia", category: "Saúde", direction: "out", amount: 400, status: "paid", bank: "Carteira" },
+      { id: "e3", profileKey: "p2", date: "2026-12-08", description: "Ainda não paga", category: "Saúde", direction: "out", amount: 900, status: "pending", bank: "Carteira" },
+    );
+    return data;
+  };
+  const show = (profileFilter) => {
+    const data = withExpenses();
+    render(<Dashboard data={data} month="2026-12" profileFilter={profileFilter} profileName={(k) => data.profiles.find((p) => p.key === k)?.name || k} setTab={vi.fn()} setModal={vi.fn()} setData={vi.fn()} showToast={vi.fn()} />);
+  };
+
+  it("em Juntos mostra a divisão das despesas pagas do mês, sem contar as pendentes", () => {
+    show("all");
+    expect(screen.getByText("Despesas por pessoa")).toBeTruthy();
+    expect(screen.getByTestId("spend-split-p1").textContent).toMatch(/60%/);
+    expect(screen.getByTestId("spend-split-p2").textContent).toMatch(/40%/);
+  });
+
+  it("num perfil só (Felipe) o cartão não aparece", () => {
+    show("p1");
+    expect(screen.queryByText("Despesas por pessoa")).toBeNull();
+  });
+});

@@ -7,6 +7,7 @@ import { fmtCurrency, fmtDate, fmtMonthLabel, parseDecimal } from "../lib/format
 import { transactionAffectsBalance } from "../lib/transactions";
 import { getInvestmentSummary } from "../lib/investments";
 import { addMoney, sumMoney } from "../lib/money";
+import SpendSplit from "../components/SpendSplit";
 
 export default function Dashboard({ data, month, profileFilter, profileName, setTab, setModal, setData, showToast }) {
   // Futuramente, o conteúdo de Salmos/reflexão do casal será integrado nesta Visão Geral, sem criar uma nova aba.
@@ -56,7 +57,7 @@ export default function Dashboard({ data, month, profileFilter, profileName, set
 
   const splitByProfile = (data.profiles || []).filter((p) => p.key === "p1" || p.key === "p2").map((p) => {
     const tx = (data.transactions || []).filter((t) => t.date && t.date.startsWith(month) && t.profileKey === p.key && transactionAffectsBalance(t));
-    return { name: p.name, receitas: sumMoney(tx.filter((t) => t.direction === "in").map((t) => t.amount)), despesas: sumMoney(tx.filter((t) => t.direction === "out").map((t) => t.amount)) };
+    return { key: p.key, name: p.name, receitas: sumMoney(tx.filter((t) => t.direction === "in").map((t) => t.amount)), despesas: sumMoney(tx.filter((t) => t.direction === "out").map((t) => t.amount)) };
   });
   const totalIncomeAll = sumMoney(splitByProfile.map((p) => p.receitas)); const totalExpenseAll = sumMoney(splitByProfile.map((p) => p.despesas));
 
@@ -102,6 +103,9 @@ export default function Dashboard({ data, month, profileFilter, profileName, set
             <Card className="p-6"><div className="flex items-center gap-2 mb-2" style={{ color: MUTED }}><ArrowUpCircle size={18} style={{ color: INCOME }} /><span className="text-xs font-bold uppercase tracking-wider">Receitas</span></div><div className="text-2xl font-black"><Money value={income} tone="income" /></div></Card>
             <Card className="p-6"><div className="flex items-center gap-2 mb-2" style={{ color: MUTED }}><ArrowDownCircle size={18} style={{ color: EXPENSE }} /><span className="text-xs font-bold uppercase tracking-wider">Despesas</span></div><div className="text-2xl font-black"><Money value={expense} tone="expense" /></div></Card>
           </div>
+          {profileFilter === "all" && (
+            <SpendSplit rows={splitByProfile.map((p) => ({ key: p.key, name: p.name, color: profileColor(data, p.key), value: p.despesas }))} />
+          )}
           {bankRows.length > 0 && (
             <Card className="p-6 mb-6">
               <div className="flex items-center gap-2 mb-4" style={{ color: MUTED }}><Landmark size={18} style={{ color: COUPLE }} /><span className="text-sm font-bold uppercase tracking-wider" style={{ color: INK }}>Movimento do mês por conta</span></div>
