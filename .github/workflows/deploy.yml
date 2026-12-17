@@ -4,20 +4,17 @@ on:
   push:
     branches: ["main"]
 
+# Só leitura por padrão; o job de deploy pede o que precisa.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  # Testa, compila e guarda o site como artefato. Não publica nada.
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -42,6 +39,18 @@ jobs:
         with:
           path: './dist'
 
+  # Só publica o artefato do build. Separado para poder ser reexecutado sozinho:
+  # reexecutar só este job reaproveita o artefato, sem criar um segundo "github-pages".
+  deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
