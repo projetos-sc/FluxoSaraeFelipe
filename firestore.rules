@@ -1,14 +1,15 @@
 rules_version = '2';
 
-// Acesso restrito às duas contas Google autorizadas (Felipe e Sara).
+// Acesso restrito às duas contas Google autorizadas (Felipe e Sara), identificadas pelo UID do
+// Firebase Authentication. O UID é fixo por conta e não revela o e-mail de ninguém.
 service cloud.firestore {
   match /databases/{database}/documents {
     function autorizado() {
       return request.auth != null
         && request.auth.token.email_verified == true
-        && request.auth.token.email in [
-          'falcaoguitarcrt@gmail.com',
-          'vernillesara@gmail.com'
+        && request.auth.uid in [
+          'fugXSmZhpTgFBkmdlvBZIvZY8GC3', // Felipe
+          'nHVWM8UFMsgBJsy0NHuEA9FNUeI3'  // Sara
         ];
     }
 
