@@ -3,9 +3,8 @@ import { Receipt, Trash2, ArrowUpCircle, ArrowDownCircle, Search, Copy } from "l
 import { BORDER, COUPLE, EXPENSE, EXPENSE_BG, INCOME, INCOME_BG, MUTED, PANEL_TINT, inputCls, inputStyle, profileColor } from "../theme";
 import { Money, SectionTitle, Card, ConfirmDialog, EmptyState, Dot } from "../components/ui";
 import { todayStr } from "../lib/dates";
-import { fmtDate } from "../lib/format";
 import { sumMoney } from "../lib/money";
-import { transactionStatusInfo } from "../lib/transactions";
+import { transactionStatusInfo, groupByDay, dayLabel } from "../lib/transactions";
 
 export default function TransactionsTab({ data, month, profileFilter, profileName, setModal, removeItem, addItem, updateItem, showToast, togglePaidStatement }) {
   const [search, setSearch] = useState("");
@@ -80,6 +79,8 @@ export default function TransactionsTab({ data, month, profileFilter, profileNam
   };
 
   const items = filterItems(scopedItems);
+  const days = groupByDay(items);
+  const today = todayStr();
 
   const toggleFilter = (key) => {
     setStatusFilter((prev) => (prev === key ? "all" : key));
@@ -156,8 +157,15 @@ export default function TransactionsTab({ data, month, profileFilter, profileNam
           />
         </Card>
       ) : (
-        <Card>
-          {items.map((t, i) => (
+        <div className="flex flex-col gap-5">
+          {days.map((day) => (
+            <div key={day.date}>
+              <div className="flex items-baseline justify-between px-2 mb-2">
+                <h3 className="text-xs font-black uppercase tracking-wider" style={{ color: MUTED }}>{dayLabel(day.date, today)}</h3>
+                <span className="text-xs font-bold"><Money value={day.net} tone={day.net > 0 ? "income" : day.net < 0 ? "expense" : undefined} /></span>
+              </div>
+              <Card>
+          {day.items.map((t, i) => (
             <div key={t.id} className="flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-4 hover:bg-black/5 transition-colors" style={{ borderTop: i > 0 ? `1px solid ${BORDER}` : "none" }}>
               <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0 cursor-pointer" onClick={() => { if (!t.isCardStatement) setModal({ type: "transaction", item: t }); }}>
                 <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-sm" style={{ backgroundColor: t.direction === "in" ? INCOME_BG : EXPENSE_BG }}>
@@ -167,8 +175,8 @@ export default function TransactionsTab({ data, month, profileFilter, profileNam
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-bold truncate mb-1">{t.description}</p>
-                  <p className="text-xs font-semibold truncate" style={{ color: MUTED }}>
-                    {t.category} · {fmtDate(t.date)} · <Dot color={profileColor(data, t.profileKey)} />{profileName(t.profileKey)}
+                  <p className="text-xs font-semibold break-words" style={{ color: MUTED }}>
+                    {t.category} · <Dot color={profileColor(data, t.profileKey)} />{profileName(t.profileKey)}
                   </p>
                 </div>
               </div>
@@ -211,7 +219,10 @@ export default function TransactionsTab({ data, month, profileFilter, profileNam
               </div>
             </div>
           ))}
-        </Card>
+              </Card>
+            </div>
+          ))}
+        </div>
       )}
 
       {confirmDeleteId && (
