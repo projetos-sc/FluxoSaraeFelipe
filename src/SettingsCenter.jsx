@@ -4,6 +4,7 @@ import { todayStr } from "./lib/dates";
 import { parseDecimal } from "./lib/format";
 import CardRemoveDialog from "./components/CardRemoveDialog";
 import StoreMigrationCard from "./components/StoreMigrationCard";
+import BackupStatus from "./components/BackupStatus";
 import { toDocs } from "./lib/store/schema";
 import { cardStatementStartMonth } from "./lib/cards";
 import { markExported } from "./lib/exportReminder";
@@ -400,6 +401,7 @@ export default function SettingsTab({
     showToast("Saldo inicial atualizado");
   };
 
+  const [exportTick, setExportTick] = useState(0);
   const exportData = () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
@@ -407,6 +409,7 @@ export default function SettingsTab({
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     markExported();
+    setExportTick((n) => n + 1);
     showToast("Backup exportado");
   };
 
@@ -644,6 +647,7 @@ export default function SettingsTab({
           <SettingCard className="p-6">
             <p className="text-base font-bold mb-1">Backup de Dados</p>
             <p className="text-xs mb-4" style={{ color: MUTED }}>Exporte o JSON, restaure uma das últimas 30 cópias diárias ou importe um arquivo. Antes de substituir os dados, o estado atual é guardado.</p>
+            <BackupStatus db={db} appId={appId} exportTick={exportTick} />
             <div className="flex flex-wrap gap-2">
               <SettingBtn onClick={exportData}><Download size={16} /> Exportar Backup</SettingBtn>
               <SettingBtn variant="ghost" disabled={restoring} onClick={openDailyList}><Upload size={16} /> Restaurar cópia diária</SettingBtn>

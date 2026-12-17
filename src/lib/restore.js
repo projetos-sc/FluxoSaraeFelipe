@@ -16,6 +16,13 @@ export async function saveSafetyCopy({ db, appId, data, reason, now = new Date()
   return id;
 }
 
+/** Data ("AAAA-MM-DD") da cópia diária mais nova, ou null. Só olha os nomes; não lê os dados. */
+export async function latestDailyBackupDate({ db, appId, deps = DEFAULT_DEPS }) {
+  const snap = await deps.getDocs(deps.collection(db, "artifacts", appId, "public", "data", "backups"));
+  const ids = snap.docs.map((d) => d.id).filter((id) => DATE_ID.test(id)).sort();
+  return ids.length ? ids[ids.length - 1] : null;
+}
+
 /** Cópias diárias disponíveis, da mais nova para a mais antiga. */
 export async function listDailyBackups({ db, appId, deps = DEFAULT_DEPS }) {
   const snap = await deps.getDocs(deps.collection(db, "artifacts", appId, "public", "data", "backups"));

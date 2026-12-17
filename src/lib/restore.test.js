@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { saveSafetyCopy, listDailyBackups, restoreWithSafety } from "./restore";
+import { saveSafetyCopy, listDailyBackups, latestDailyBackupDate, restoreWithSafety } from "./restore";
 import { DATE_ID } from "./dailyBackup";
 import { DEFAULT_STATE } from "../dataConfig";
 
@@ -102,5 +102,22 @@ describe("cópias grandes (em partes)", () => {
     const list = await listDailyBackups({ db: {}, appId: "app", deps });
     expect(list[0].transactions).toBe(3);
     expect((await list[0].load()).transactions).toHaveLength(3);
+  });
+});
+
+describe("latestDailyBackupDate", () => {
+  it("devolve a data da cópia diária mais nova, ignorando cópias de segurança e partes", async () => {
+    const { deps } = fakeStore({
+      [`${BASE}/2026-12-10`]: { date: "2026-12-10" },
+      [`${BASE}/2026-12-16`]: { date: "2026-12-16" },
+      [`${BASE}/2026-12-12`]: { date: "2026-12-12" },
+      [`${BASE}/antes-arquivo-2026-12-17T10-00-00-000Z`]: { kind: "safety" },
+      [`${BASE}/2026-12-16.parte-1`]: { part: 1 },
+    });
+    expect(await latestDailyBackupDate({ db: {}, appId: "app", deps })).toBe("2026-12-16");
+  });
+  it("sem nenhuma cópia diária devolve null", async () => {
+    const { deps } = fakeStore({ [`${BASE}/antes-x`]: { kind: "safety" } });
+    expect(await latestDailyBackupDate({ db: {}, appId: "app", deps })).toBeNull();
   });
 });
