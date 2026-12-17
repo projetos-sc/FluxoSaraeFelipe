@@ -73,7 +73,7 @@ describe("CardsTab: pagamentos da fatura", () => {
 
   it("fatura já marcada como paga mostra Fatura Paga e nenhum botão de pagar", () => {
     show(build([], { "c1-2026-12": true }));
-    expect(btn("✅ Fatura Paga")).toBeTruthy();
+    expect(btn("Fatura Paga")).toBeTruthy();
     expect(btn("Pagar parte")).toBeNull();
     expect(btn("Pagar o resto")).toBeNull();
   });

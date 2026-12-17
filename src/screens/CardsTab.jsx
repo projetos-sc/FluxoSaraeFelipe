@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { CreditCard, Plus, Trash2, Pencil } from "lucide-react";
+import { Check, CreditCard, Plus, Trash2, Pencil } from "lucide-react";
 import { BORDER, CARD_BLUE, COUPLE, EXPENSE, INCOME, MUTED, profileColor } from "../theme";
 import { Money, SectionTitle, Card, Btn, ConfirmDialog, EmptyState, Dot } from "../components/ui";
 import CardRemoveDialog from "../components/CardRemoveDialog";
@@ -74,7 +74,7 @@ export default function CardsTab({ data, month, profileFilter, profileName, setM
                     </div>
                   ))}
                 </div>
-                <div className="flex items-center justify-between mt-4 pt-4 border-t" style={{ borderColor: BORDER }}>{hasPayments ? <span /> : <button onClick={() => togglePaidStatement(c.id, month)} className="text-sm font-bold flex items-center gap-2 cursor-pointer" style={{ color: paid ? INCOME : MUTED }}>{paid ? "✅ Fatura Paga" : "Marcar como paga"}</button>}<button onClick={() => setModal({ type: "cardPurchase", cardId: c.id })} className="text-sm font-bold cursor-pointer" style={{ color: COUPLE }}>+ Compra</button></div>
+                <div className="flex items-center justify-between mt-4 pt-4 border-t" style={{ borderColor: BORDER }}>{hasPayments ? <span /> : <button onClick={() => togglePaidStatement(c.id, month)} className="text-sm font-bold flex items-center gap-2 cursor-pointer" style={{ color: paid ? INCOME : MUTED }}>{paid ? <><Check size={14} aria-hidden="true" /> Fatura Paga</> : "Marcar como paga"}</button>}<button onClick={() => setModal({ type: "cardPurchase", cardId: c.id })} className="text-sm font-bold cursor-pointer" style={{ color: COUPLE }}>+ Compra</button></div>
               </Card>
             );
           })}
