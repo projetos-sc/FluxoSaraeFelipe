@@ -7,11 +7,11 @@ import { todayStr } from "../lib/dates";
 
 const MUTED = "var(--c-muted, #6E6E63)";
 const INCOME = "var(--c-income, #2F6B4C)";
-const EXPENSE = "var(--c-expense, #9C3A27)";
+const WARN = "var(--c-warn, #8A5A00)";
 
 function Row({ testId, level, children }) {
   const warn = level === "warn";
-  const color = level === "ok" ? INCOME : warn ? EXPENSE : MUTED;
+  const color = level === "ok" ? INCOME : warn ? WARN : MUTED;
   const Icon = level === "ok" ? CheckCircle2 : warn ? AlertTriangle : Loader2;
   return (
     <div data-testid={testId} data-level={level} className="flex items-start gap-2 text-sm" style={{ color }}>

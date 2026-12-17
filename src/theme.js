@@ -32,6 +32,7 @@ export const THEMES = {
     "--c-income-bg": "#E5EFEB", "--c-expense-bg": "#F5E4E0", "--c-panel": "#EEECE1",
     "--c-alert-bg": "#FCEFEB", "--c-alert-border": "#E4C5BC", "--c-muted-panel": "#E5E1D0",
     "--c-felipe": "#1D5FE0", "--c-sara": "#9B1FC7", "--c-other": "#C62828",
+    "--c-warn": "#8A5A00",
   },
   dark: {
     "--c-ink": "#F0EDE2", "--c-paper": "#12140F", "--c-surface": "#1B1D15",
@@ -41,6 +42,7 @@ export const THEMES = {
     "--c-income-bg": "#19281F", "--c-expense-bg": "#33221C", "--c-panel": "#20231A",
     "--c-alert-bg": "#33241D", "--c-alert-border": "#543A2F", "--c-muted-panel": "#26291E",
     "--c-felipe": "#4C8DFF", "--c-sara": "#D64CF0", "--c-other": "#EF5350",
+    "--c-warn": "#E8A93A",
   },
 };
 
