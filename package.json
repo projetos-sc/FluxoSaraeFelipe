@@ -11,6 +11,8 @@
     "test:emulator": "npx --yes firebase-tools@13 emulators:exec --only firestore --project demo-fluxo \"vitest run -c vitest.emulator.config.js\""
   },
   "dependencies": {
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/source-serif-4": "^5.3.2",
     "firebase": "^13.5.0",
     "lucide-react": "^0.344.0",
     "react": "^18.2.0",

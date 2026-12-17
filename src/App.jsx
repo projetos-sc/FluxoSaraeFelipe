@@ -31,7 +31,6 @@ import LoadErrorScreen from "./screens/LoadErrorScreen";
 import LoginScreen from "./screens/LoginScreen";
 
 
-const FONT_LINK_ID = "fluxo-casal-fonts";
 
 const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
 
@@ -120,13 +119,6 @@ export default function App() {
     }
   }, [ready]);
 
-  useEffect(() => {
-    if (!document.getElementById(FONT_LINK_ID)) {
-      const link = document.createElement("link"); link.id = FONT_LINK_ID; link.rel = "stylesheet";
-      link.href = "https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap";
-      document.head.appendChild(link);
-    }
-  }, []);
 
   useEffect(() => { document.documentElement.dataset.privacy = hideValues ? "hidden" : "shown"; }, [hideValues]);
   // O navegador pinta o seletor de data e as barras de rolagem conforme este esquema.
@@ -202,11 +194,17 @@ export default function App() {
   }
 
   if (!ready || !data || !data.profiles) {
+    // Esqueleto do app (título, faixa de perfis e três cartões) no lugar do círculo girando.
+    const bloco = (cls) => <div data-skeleton className={"animate-pulse rounded-2xl " + cls} style={{ backgroundColor: BORDER_SOFT, opacity: 0.55 }} />;
     return (
-      <div className="min-h-[520px] h-screen flex flex-col items-center justify-center w-full" style={{ backgroundColor: PAPER }}>
-        <div className="flex flex-col items-center gap-5">
-           <div className="w-12 h-12 rounded-full border-4 border-t-transparent animate-spin shadow-md" style={{ borderColor: `${COUPLE}33`, borderTopColor: COUPLE }} />
-           <p style={{ color: MUTED, fontFamily: "'Inter', sans-serif" }} className="text-sm font-semibold animate-pulse tracking-wide">Carregando Nuvem Firebase...</p>
+      <div role="status" aria-label="Carregando seus dados" className="min-h-screen w-full flex flex-col items-center" style={{ ...THEMES[theme], backgroundColor: PAPER }}>
+        <span className="sr-only">Carregando seus dados…</span>
+        <div className="w-full max-w-xl px-5 pt-8 flex flex-col gap-4" aria-hidden="true">
+          {bloco("h-8 w-48")}
+          {bloco("h-12 w-full")}
+          {bloco("h-28 w-full")}
+          {bloco("h-28 w-full")}
+          {bloco("h-28 w-full")}
         </div>
       </div>
     );

@@ -389,4 +389,12 @@ describe("perfil lembrado e status da nuvem", () => {
     while (el && !superficie) { superficie = el.style?.getPropertyValue("--c-surface") || ""; el = el.parentElement; }
     expect(superficie).toBe("#1B1D15");
   });
+
+  it("enquanto carrega, mostra um esqueleto da tela e avisa os leitores de tela", async () => {
+    render(<App />);
+    await login(A); // entrou, mas os dados ainda não chegaram
+    const aviso = await screen.findByRole("status", { name: /carregando/i });
+    expect(aviso).toBeTruthy();
+    expect(document.querySelectorAll("[data-skeleton]").length).toBeGreaterThanOrEqual(3);
+  });
 });

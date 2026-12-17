@@ -30,3 +30,13 @@
 /* Seletor de data, barras de rolagem e controles nativos acompanham o tema. */
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
+
+/* Quem pede "reduzir movimento" no sistema não vê animações nem transições longas. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
