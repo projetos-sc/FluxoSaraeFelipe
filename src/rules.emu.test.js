@@ -1,17 +1,17 @@
-// Testa as regras REAIS do arquivo firestore.rules no emulador, sem escrever e-mails de verdade aqui:
-// a lista de e-mails do arquivo é trocada por e-mails de teste antes de carregar as regras.
+// Testa as regras REAIS do arquivo firestore.rules no emulador. A lista de identificadores (UID) do arquivo
+// é trocada por UIDs de teste antes de carregar as regras, para o teste não depender das contas de verdade.
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { setRules, clearData, emulatorUrl, fakeJwt, PROJECT, OPEN_RULES } from "./test/emulator";
 
-const A = "felipe@exemplo.test";
-const B = "sara@exemplo.test";
+const A = "uid-teste-a";
+const B = "uid-teste-b";
 const source = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
-const inList = /request\.auth\.token\.email in \[[^\]]*\]/;
+const inList = /request\.auth\.uid in \[[^\]]*\]/;
 
 function testRules() {
-  expect(source).toMatch(inList); // se a forma do arquivo mudar (por exemplo, para UIDs), este teste avisa
-  return source.replace(inList, `request.auth.token.email in ['${A}', '${B}']`);
+  expect(source).toMatch(inList); // se a forma do arquivo mudar, este teste avisa
+  return source.replace(inList, `request.auth.uid in ['${A}', '${B}']`);
 }
 
 const url = (path) => `${emulatorUrl}/v1/projects/${PROJECT}/databases/(default)/documents/${path}`;
@@ -21,7 +21,7 @@ const headers = (jwt) => ({ "Content-Type": "application/json", ...(jwt ? { Auth
 const body = JSON.stringify({ fields: { x: { stringValue: "a" } } });
 const write = (path, jwt) => fetch(url(path), { method: "PATCH", headers: headers(jwt), body }).then((r) => r.status);
 const read = (path, jwt) => fetch(url(path), { headers: headers(jwt) }).then((r) => r.status);
-const user = (email, extra = {}) => fakeJwt({ uid: "u-" + email, email, email_verified: true, ...extra });
+const user = (uid, extra = {}) => fakeJwt({ uid, email: uid + "@exemplo.test", email_verified: true, ...extra });
 
 describe("firestore.rules (regras reais)", () => {
   beforeAll(async () => { await setRules(testRules()); });
@@ -33,25 +33,31 @@ describe("firestore.rules (regras reais)", () => {
   });
 
   it("conta Google autorizada e verificada lê e grava (formato antigo e novo)", async () => {
-    for (const email of [A, B]) {
-      expect(await write(DOC, user(email))).toBe(200);
-      expect(await read(DOC, user(email))).toBe(200);
-      expect(await write(V2, user(email))).toBe(200);
+    for (const uid of [A, B]) {
+      expect(await write(DOC, user(uid))).toBe(200);
+      expect(await read(DOC, user(uid))).toBe(200);
+      expect(await write(V2, user(uid))).toBe(200);
     }
   });
 
-  it("e-mail autorizado mas NÃO verificado é negado", async () => {
+  it("conta autorizada mas com e-mail NÃO verificado é negada", async () => {
     const jwt = user(A, { email_verified: false });
     expect(await read(DOC, jwt)).toBe(403);
     expect(await write(DOC, jwt)).toBe(403);
   });
 
-  it("outra conta Google e conta anônima são negadas", async () => {
-    expect(await read(DOC, user("estranho@exemplo.test"))).toBe(403);
-    expect(await write(DOC, user("estranho@exemplo.test"))).toBe(403);
+  it("outra conta Google e conta anônima são negadas (o e-mail sozinho não dá acesso)", async () => {
+    expect(await read(DOC, user("uid-de-outra-pessoa"))).toBe(403);
+    expect(await write(DOC, user("uid-de-outra-pessoa"))).toBe(403);
     const anon = fakeJwt({ uid: "anon1", firebase: { sign_in_provider: "anonymous" } });
     expect(await read(DOC, anon)).toBe(403);
     expect(await write(DOC, anon)).toBe(403);
+  });
+
+  it("um token com o MESMO e-mail de uma conta autorizada, mas outro UID, é negado", async () => {
+    const intruso = fakeJwt({ uid: "uid-intruso", email: A + "@exemplo.test", email_verified: true });
+    expect(await read(DOC, intruso)).toBe(403);
+    expect(await write(DOC, intruso)).toBe(403);
   });
 
   it("fora de artifacts tudo é negado, até para a conta autorizada", async () => {
